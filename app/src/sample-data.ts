@@ -1,6 +1,6 @@
-import type { RetainFlowRow } from "./api";
+import type { ChurnRetentionAIAgentsRow } from "./api";
 
-export const sampleCustomers: RetainFlowRow[] = [
+export const sampleCustomers: ChurnRetentionAIAgentsRow[] = [
   {
     customer_id: "CUST_000123",
     first_name: "Nadia",

@@ -1,4 +1,4 @@
-"""Run deterministic RetainFlow agentic evaluations and write reports."""
+"""Run deterministic Churn Retention AI Agents agentic evaluations and write reports."""
 
 from __future__ import annotations
 
@@ -10,11 +10,15 @@ from typing import Any
 
 import pandas as pd
 
-from retainflow.agents.base import AgentResponse
-from retainflow.config import PROJECT_ROOT, load_churn_model_config
-from retainflow.crews import RetentionCrewOrchestrator
-from retainflow.evaluation.agentic.cases import dataset_path, load_agent_cases, load_rag_cases
-from retainflow.evaluation.agentic.evaluators import (
+from churn_retention_ai_agents.agents.base import AgentResponse
+from churn_retention_ai_agents.config import PROJECT_ROOT, load_churn_model_config
+from churn_retention_ai_agents.crews import RetentionCrewOrchestrator
+from churn_retention_ai_agents.evaluation.agentic.cases import (
+    dataset_path,
+    load_agent_cases,
+    load_rag_cases,
+)
+from churn_retention_ai_agents.evaluation.agentic.evaluators import (
     ChurnModelArtifactEvaluator,
     EndToEndEvaluator,
     RAGEvaluator,
@@ -23,7 +27,7 @@ from retainflow.evaluation.agentic.evaluators import (
     TraceQualityEvaluator,
     latency_summary,
 )
-from retainflow.rag import StrategyRetriever
+from churn_retention_ai_agents.rag import StrategyRetriever
 
 
 class FixtureCustomerProfileAgent:
@@ -93,7 +97,7 @@ def run(output_dir: Path) -> dict[str, Any]:
     rag_report = RAGEvaluator(StrategyRetriever(PROJECT_ROOT / "data/docs/strategy_marketing"), top_k=5).evaluate(rag_cases)
     trace_quality = TraceQualityEvaluator().evaluate(traces)
     churn_metrics = ChurnModelArtifactEvaluator(config.prediction_threshold).evaluate_csv(
-        PROJECT_ROOT / "data/raw/retainflow_csv/churn_label.csv"
+        PROJECT_ROOT / "data/raw/churn_retention_ai_agents_csv/churn_label.csv"
     )
     latencies = [trace.get("latency_ms") for trace in traces.values() if isinstance(trace.get("latency_ms"), int | float)]
 
@@ -125,7 +129,7 @@ def run(output_dir: Path) -> dict[str, Any]:
 
 
 def audit_payload() -> dict[str, Any]:
-    """Static audit of evaluable RetainFlow architecture elements."""
+    """Static audit of evaluable Churn Retention AI Agents architecture elements."""
     return {
         "agents": [
             "SupervisorAgent",
@@ -171,7 +175,7 @@ def audit_payload() -> dict[str, Any]:
 def render_markdown(payload: dict[str, Any]) -> str:
     """Render a compact human-readable report."""
     lines = [
-        "RETAINFLOW AGENT EVALUATION",
+        "CHURN_RETENTION_AI_AGENTS AGENT EVALUATION",
         "===========================",
         "",
         "Supervisor",
@@ -230,7 +234,7 @@ def _pass_rate(cases: list[dict[str, Any]]) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run RetainFlow agentic evaluation.")
+    parser = argparse.ArgumentParser(description="Run Churn Retention AI Agents agentic evaluation.")
     parser.add_argument("--output-dir", default="evaluation/reports", help="Directory for JSON and Markdown reports.")
     args = parser.parse_args()
     payload = run(PROJECT_ROOT / args.output_dir)

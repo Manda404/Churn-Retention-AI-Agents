@@ -1,19 +1,19 @@
-from retainflow.agents.reasoning_orchestrator import ReasoningOrchestrator
-from retainflow.config import ChurnModelConfig, load_churn_model_config
-from retainflow.logging import PROJECT_ROOT
+from churn_retention_ai_agents.agents.reasoning_orchestrator import ReasoningOrchestrator
+from churn_retention_ai_agents.config import ChurnModelConfig, load_churn_model_config
+from churn_retention_ai_agents.logging import PROJECT_ROOT
 
 
 def test_load_churn_model_config() -> None:
     config = load_churn_model_config("config/churn_model.yml")
 
     assert isinstance(config, ChurnModelConfig)
-    assert config.catalog == "retainflow"
-    assert config.feature_fqn == "retainflow.customer_360_snapshot"
-    assert config.label_fqn == "retainflow.churn_label"
-    assert config.prediction_fqn == "retainflow.churn_prediction"
-    assert config.retention_queue_fqn == "retainflow.retention_priority_queue"
-    assert config.retention_recommendation_fqn == "retainflow.retention_recommendation"
-    assert config.registered_model_name == "retainflow_churn_catboost"
+    assert config.catalog == "churn_retention_ai_agents"
+    assert config.feature_fqn == "churn_retention_ai_agents.customer_360_snapshot"
+    assert config.label_fqn == "churn_retention_ai_agents.churn_label"
+    assert config.prediction_fqn == "churn_retention_ai_agents.churn_prediction"
+    assert config.retention_queue_fqn == "churn_retention_ai_agents.retention_priority_queue"
+    assert config.retention_recommendation_fqn == "churn_retention_ai_agents.retention_recommendation"
+    assert config.registered_model_name == "churn_retention_ai_agents_churn_catboost"
     assert config.iterations > 0
     assert 0 < config.learning_rate <= 1
     assert config.depth == 4
@@ -24,7 +24,7 @@ def test_load_churn_model_config() -> None:
     assert config.min_data_in_leaf == 50
     assert config.early_stopping_rounds == 50
     assert 0 < config.prediction_threshold < 1
-    assert config.postgres_dsn.endswith(":55432/retainflow")
+    assert config.postgres_dsn.endswith(":55432/churn_retention_ai_agents")
     assert config.mlflow_enabled is True
     assert config.mlflow_tracking_uri == f"sqlite:///{PROJECT_ROOT / 'mlruns' / 'mlflow.db'}"
     assert config.mlflow_artifact_uri == (PROJECT_ROOT / "mlruns" / "artifacts").as_uri()
@@ -97,4 +97,4 @@ def test_load_churn_model_config_from_notebooks_cwd(monkeypatch) -> None:
     monkeypatch.chdir("notebooks")
     config = load_churn_model_config("config/churn_model.yml")
 
-    assert config.feature_fqn == "retainflow.customer_360_snapshot"
+    assert config.feature_fqn == "churn_retention_ai_agents.customer_360_snapshot"

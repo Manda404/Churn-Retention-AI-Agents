@@ -7,9 +7,9 @@ import pandas as pd
 import plotly.express as px
 from fastapi.testclient import TestClient
 
-from retainflow.agents.base import AgentResponse
-from retainflow.api.app import create_app
-from retainflow.api.chat_service import serialize_agent_response
+from churn_retention_ai_agents.agents.base import AgentResponse
+from churn_retention_ai_agents.api.app import create_app
+from churn_retention_ai_agents.api.chat_service import serialize_agent_response
 
 
 @dataclass(frozen=True)
@@ -25,7 +25,7 @@ def test_health_endpoint() -> None:
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json()["service"] == "retainflow-agent-api"
+    assert response.json()["service"] == "churn-retention-ai-agents-agent-api"
 
 
 def test_sql_endpoint_disabled_by_default() -> None:
@@ -100,7 +100,7 @@ def test_serialize_plotly_response_with_array_values() -> None:
 
 
 def test_no_external_branding_in_app_implementation() -> None:
-    scanned_roots = [Path("app"), Path("src/retainflow/api")]
+    scanned_roots = [Path("app"), Path("src/churn_retention_ai_agents/api")]
     forbidden_terms = ("axa",)
     scanned_suffixes = {".css", ".html", ".js", ".py"}
 

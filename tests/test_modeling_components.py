@@ -2,24 +2,24 @@ from pathlib import Path
 
 import pandas as pd
 
-from retainflow.data.splitting import TemporalDatasetSplitter
-from retainflow.evaluation.drift import DriftAnalyzer, DriftDashboardBuilder
-from retainflow.evaluation.leakage import DataLeakageAuditor
-from retainflow.evaluation.metrics import (
+from churn_retention_ai_agents.data.splitting import TemporalDatasetSplitter
+from churn_retention_ai_agents.evaluation.drift import DriftAnalyzer, DriftDashboardBuilder
+from churn_retention_ai_agents.evaluation.leakage import DataLeakageAuditor
+from churn_retention_ai_agents.evaluation.metrics import (
     BinaryClassifierEvaluator,
     ConfusionMatrixReporter,
     ThresholdTradeoffAnalyzer,
 )
-from retainflow.evaluation.visualization import ClassDistributionPlotter
-from retainflow.features.engineering import LABEL_AUDIT_COLUMNS, ChurnFeatureEngineer
-from retainflow.features.preprocessing import (
+from churn_retention_ai_agents.evaluation.visualization import ClassDistributionPlotter
+from churn_retention_ai_agents.features.engineering import LABEL_AUDIT_COLUMNS, ChurnFeatureEngineer
+from churn_retention_ai_agents.features.preprocessing import (
     CATEGORICAL_FEATURES,
     FEATURE_COLUMNS,
     NUMERIC_FEATURES,
     ChurnPreprocessor,
 )
-from retainflow.features.selection import DriftFeatureSelector
-from retainflow.pipelines.drift_dashboard import ChurnDriftDashboardPipeline
+from churn_retention_ai_agents.features.selection import DriftFeatureSelector
+from churn_retention_ai_agents.pipelines.drift_dashboard import ChurnDriftDashboardPipeline
 
 
 def _minimal_frame() -> pd.DataFrame:

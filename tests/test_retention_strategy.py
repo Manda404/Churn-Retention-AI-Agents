@@ -1,6 +1,6 @@
 import pandas as pd
 
-from retainflow.retention.strategy import RetentionStrategyEngine
+from churn_retention_ai_agents.retention.strategy import RetentionStrategyEngine
 
 
 def _priority_row(action_type: str = "LOYALTY_DISCOUNT_REVIEW") -> dict[str, object]:

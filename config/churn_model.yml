@@ -3,8 +3,8 @@ label_table: churn_label
 prediction_table: churn_prediction
 retention_queue_table: retention_priority_queue
 retention_recommendation_table: retention_recommendation
-experiment_name: RetainFlow/churn_model
-registered_model_name: retainflow_churn_catboost
+experiment_name: Churn Retention AI Agents/churn_model
+registered_model_name: churn_retention_ai_agents_churn_catboost
 register_model: false
 prediction_threshold: 0.14
 risk_thresholds:
@@ -22,9 +22,9 @@ min_data_in_leaf: 50
 early_stopping_rounds: 50
 random_seed: 42
 postgres:
-  dsn_env: RETAINFLOW_POSTGRES_DSN
-  default_dsn: "postgresql://retainflow:retainflow@localhost:55432/retainflow"
-  schema: retainflow
+  dsn_env: CHURN_RETENTION_AI_AGENTS_POSTGRES_DSN
+  default_dsn: "postgresql://churn_retention_ai_agents:churn_retention_ai_agents@localhost:55432/churn_retention_ai_agents"
+  schema: churn_retention_ai_agents
 mlflow:
   enabled: true
   # Default store lives inside this project: <project>/mlruns (ignored by Git).

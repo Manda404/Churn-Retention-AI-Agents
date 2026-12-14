@@ -1,6 +1,6 @@
-CREATE SCHEMA IF NOT EXISTS retainflow;
+CREATE SCHEMA IF NOT EXISTS churn_retention_ai_agents;
 
-CREATE TABLE IF NOT EXISTS retainflow.dim_date (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.dim_date (
   date_key integer PRIMARY KEY,
   calendar_date date NOT NULL UNIQUE,
   calendar_year integer NOT NULL,
@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS retainflow.dim_date (
   is_year_end boolean NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.dim_geography (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.dim_geography (
   geography_id text PRIMARY KEY,
   country text NOT NULL DEFAULT 'FR',
   region text NOT NULL,
@@ -31,11 +31,11 @@ CREATE TABLE IF NOT EXISTS retainflow.dim_geography (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.dim_agency (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.dim_agency (
   agency_id text PRIMARY KEY,
   agency_code text NOT NULL UNIQUE,
   agency_name text NOT NULL,
-  geography_id text NOT NULL REFERENCES retainflow.dim_geography(geography_id),
+  geography_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_geography(geography_id),
   agency_type text NOT NULL CHECK (agency_type IN ('BRANCH', 'CALL_CENTER', 'BROKER_HUB', 'RETENTION_CENTER')),
   opened_date date NOT NULL,
   employee_count integer NOT NULL CHECK (employee_count > 0),
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS retainflow.dim_agency (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.dim_channel (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.dim_channel (
   channel_id text PRIMARY KEY,
   channel_code text NOT NULL UNIQUE,
   channel_name text NOT NULL,
@@ -56,13 +56,13 @@ CREATE TABLE IF NOT EXISTS retainflow.dim_channel (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.dim_agent (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.dim_agent (
   agent_id text PRIMARY KEY,
   source_agent_id text NOT NULL UNIQUE,
   agent_name text NOT NULL,
   agent_role text NOT NULL CHECK (agent_role IN ('SALES', 'SERVICE', 'CLAIMS', 'RETENTION', 'HYBRID')),
-  channel_id text NOT NULL REFERENCES retainflow.dim_channel(channel_id),
-  agency_id text NOT NULL REFERENCES retainflow.dim_agency(agency_id),
+  channel_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_channel(channel_id),
+  agency_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_agency(agency_id),
   team_name text NOT NULL,
   hire_date date NOT NULL,
   is_active boolean NOT NULL DEFAULT true,
@@ -70,7 +70,7 @@ CREATE TABLE IF NOT EXISTS retainflow.dim_agent (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.dim_product (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.dim_product (
   product_id text PRIMARY KEY,
   product_family text NOT NULL CHECK (product_family IN ('AUTO', 'HOME', 'HEALTH', 'LIFE', 'TRAVEL', 'PET', 'PERSONAL_ACCIDENT')),
   product_name text NOT NULL,
@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS retainflow.dim_product (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.dim_customer (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.dim_customer (
   customer_id text PRIMARY KEY,
   source_customer_id text NOT NULL UNIQUE,
   first_name text NOT NULL,
@@ -93,11 +93,11 @@ CREATE TABLE IF NOT EXISTS retainflow.dim_customer (
   gender text NOT NULL CHECK (gender IN ('F', 'M', 'OTHER')),
   email text NOT NULL UNIQUE,
   phone text,
-  geography_id text NOT NULL REFERENCES retainflow.dim_geography(geography_id),
-  home_agency_id text NOT NULL REFERENCES retainflow.dim_agency(agency_id),
+  geography_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_geography(geography_id),
+  home_agency_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_agency(agency_id),
   acquisition_date date NOT NULL,
-  acquisition_channel_id text NOT NULL REFERENCES retainflow.dim_channel(channel_id),
-  preferred_channel_id text NOT NULL REFERENCES retainflow.dim_channel(channel_id),
+  acquisition_channel_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_channel(channel_id),
+  preferred_channel_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_channel(channel_id),
   employment_status text NOT NULL,
   household_size integer NOT NULL CHECK (household_size BETWEEN 1 AND 7),
   estimated_income_band text NOT NULL CHECK (estimated_income_band IN ('LOW', 'LOWER_MID', 'MID', 'UPPER_MID', 'HIGH')),
@@ -116,14 +116,14 @@ CREATE TABLE IF NOT EXISTS retainflow.dim_customer (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.fact_policy (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.fact_policy (
   policy_id text PRIMARY KEY,
   source_policy_id text NOT NULL UNIQUE,
-  customer_id text NOT NULL REFERENCES retainflow.dim_customer(customer_id),
-  product_id text NOT NULL REFERENCES retainflow.dim_product(product_id),
-  sales_channel_id text NOT NULL REFERENCES retainflow.dim_channel(channel_id),
-  agent_id text REFERENCES retainflow.dim_agent(agent_id),
-  agency_id text NOT NULL REFERENCES retainflow.dim_agency(agency_id),
+  customer_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_customer(customer_id),
+  product_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_product(product_id),
+  sales_channel_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_channel(channel_id),
+  agent_id text REFERENCES churn_retention_ai_agents.dim_agent(agent_id),
+  agency_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_agency(agency_id),
   policy_start_date date NOT NULL,
   policy_end_date date NOT NULL,
   next_renewal_date date,
@@ -142,11 +142,11 @@ CREATE TABLE IF NOT EXISTS retainflow.fact_policy (
   )
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.fact_policy_event (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.fact_policy_event (
   policy_event_id text PRIMARY KEY,
-  policy_id text NOT NULL REFERENCES retainflow.fact_policy(policy_id),
-  customer_id text NOT NULL REFERENCES retainflow.dim_customer(customer_id),
-  product_id text NOT NULL REFERENCES retainflow.dim_product(product_id),
+  policy_id text NOT NULL REFERENCES churn_retention_ai_agents.fact_policy(policy_id),
+  customer_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_customer(customer_id),
+  product_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_product(product_id),
   event_date date NOT NULL,
   event_timestamp timestamptz NOT NULL,
   event_type text NOT NULL CHECK (event_type IN ('SUBSCRIPTION', 'RENEWAL', 'PREMIUM_CHANGE', 'ENDORSEMENT', 'CANCELLATION', 'REINSTATEMENT')),
@@ -160,10 +160,10 @@ CREATE TABLE IF NOT EXISTS retainflow.fact_policy_event (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.fact_payment (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.fact_payment (
   payment_id text PRIMARY KEY,
-  policy_id text NOT NULL REFERENCES retainflow.fact_policy(policy_id),
-  customer_id text NOT NULL REFERENCES retainflow.dim_customer(customer_id),
+  policy_id text NOT NULL REFERENCES churn_retention_ai_agents.fact_policy(policy_id),
+  customer_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_customer(customer_id),
   due_date date NOT NULL,
   payment_date date,
   payment_year integer NOT NULL,
@@ -176,12 +176,12 @@ CREATE TABLE IF NOT EXISTS retainflow.fact_payment (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.fact_claim (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.fact_claim (
   claim_id text PRIMARY KEY,
   source_claim_id text NOT NULL UNIQUE,
-  policy_id text NOT NULL REFERENCES retainflow.fact_policy(policy_id),
-  customer_id text NOT NULL REFERENCES retainflow.dim_customer(customer_id),
-  product_id text NOT NULL REFERENCES retainflow.dim_product(product_id),
+  policy_id text NOT NULL REFERENCES churn_retention_ai_agents.fact_policy(policy_id),
+  customer_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_customer(customer_id),
+  product_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_product(product_id),
   claim_date date NOT NULL,
   reported_date date NOT NULL,
   closed_date date,
@@ -197,12 +197,12 @@ CREATE TABLE IF NOT EXISTS retainflow.fact_claim (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.fact_interaction (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.fact_interaction (
   interaction_id text PRIMARY KEY,
-  customer_id text NOT NULL REFERENCES retainflow.dim_customer(customer_id),
-  policy_id text REFERENCES retainflow.fact_policy(policy_id),
-  channel_id text NOT NULL REFERENCES retainflow.dim_channel(channel_id),
-  agent_id text REFERENCES retainflow.dim_agent(agent_id),
+  customer_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_customer(customer_id),
+  policy_id text REFERENCES churn_retention_ai_agents.fact_policy(policy_id),
+  channel_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_channel(channel_id),
+  agent_id text REFERENCES churn_retention_ai_agents.dim_agent(agent_id),
   interaction_datetime timestamptz NOT NULL,
   interaction_year integer NOT NULL,
   interaction_type text NOT NULL,
@@ -214,11 +214,11 @@ CREATE TABLE IF NOT EXISTS retainflow.fact_interaction (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.fact_customer_service (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.fact_customer_service (
   case_id text PRIMARY KEY,
-  customer_id text NOT NULL REFERENCES retainflow.dim_customer(customer_id),
-  policy_id text REFERENCES retainflow.fact_policy(policy_id),
-  interaction_id text REFERENCES retainflow.fact_interaction(interaction_id),
+  customer_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_customer(customer_id),
+  policy_id text REFERENCES churn_retention_ai_agents.fact_policy(policy_id),
+  interaction_id text REFERENCES churn_retention_ai_agents.fact_interaction(interaction_id),
   opened_datetime timestamptz NOT NULL,
   closed_datetime timestamptz,
   case_type text NOT NULL CHECK (case_type IN ('REQUEST', 'COMPLAINT', 'CLAIM_SUPPORT', 'BILLING', 'CANCELLATION_INTENT')),
@@ -231,12 +231,12 @@ CREATE TABLE IF NOT EXISTS retainflow.fact_customer_service (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.fact_campaign_contact (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.fact_campaign_contact (
   campaign_contact_id text PRIMARY KEY,
   campaign_id text NOT NULL,
-  customer_id text NOT NULL REFERENCES retainflow.dim_customer(customer_id),
-  policy_id text REFERENCES retainflow.fact_policy(policy_id),
-  channel_id text NOT NULL REFERENCES retainflow.dim_channel(channel_id),
+  customer_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_customer(customer_id),
+  policy_id text REFERENCES churn_retention_ai_agents.fact_policy(policy_id),
+  channel_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_channel(channel_id),
   campaign_type text NOT NULL CHECK (campaign_type IN ('ACQUISITION', 'CROSS_SELL', 'UPSELL', 'RENEWAL', 'WINBACK', 'RETENTION')),
   campaign_name text NOT NULL,
   contact_datetime timestamptz NOT NULL,
@@ -249,41 +249,41 @@ CREATE TABLE IF NOT EXISTS retainflow.fact_campaign_contact (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.fact_quote (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.fact_quote (
   quote_id text PRIMARY KEY,
-  customer_id text NOT NULL REFERENCES retainflow.dim_customer(customer_id),
-  product_id text NOT NULL REFERENCES retainflow.dim_product(product_id),
-  channel_id text NOT NULL REFERENCES retainflow.dim_channel(channel_id),
-  agent_id text REFERENCES retainflow.dim_agent(agent_id),
+  customer_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_customer(customer_id),
+  product_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_product(product_id),
+  channel_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_channel(channel_id),
+  agent_id text REFERENCES churn_retention_ai_agents.dim_agent(agent_id),
   quote_date date NOT NULL,
   quoted_annual_premium numeric(12,2) NOT NULL,
   competitor_price_index numeric(6,4) NOT NULL,
   quote_status text NOT NULL CHECK (quote_status IN ('CREATED', 'SENT', 'ACCEPTED', 'DECLINED', 'EXPIRED')),
-  converted_policy_id text REFERENCES retainflow.fact_policy(policy_id),
+  converted_policy_id text REFERENCES churn_retention_ai_agents.fact_policy(policy_id),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.fact_retention_action (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.fact_retention_action (
   retention_action_id text PRIMARY KEY,
-  customer_id text NOT NULL REFERENCES retainflow.dim_customer(customer_id),
-  policy_id text REFERENCES retainflow.fact_policy(policy_id),
+  customer_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_customer(customer_id),
+  policy_id text REFERENCES churn_retention_ai_agents.fact_policy(policy_id),
   action_date date NOT NULL,
   action_timestamp timestamptz NOT NULL,
   action_type text NOT NULL CHECK (action_type IN ('DISCOUNT', 'COVERAGE_UPGRADE', 'CALLBACK', 'PAYMENT_PLAN', 'LOYALTY_BONUS', 'CLAIM_REVIEW')),
   trigger_reason text NOT NULL CHECK (trigger_reason IN ('PREMIUM_INCREASE', 'COMPLAINT', 'PAYMENT_INCIDENT', 'LOW_ENGAGEMENT', 'RENEWAL_RISK', 'HIGH_VALUE_SAVE')),
   offered_value numeric(12,2) NOT NULL,
-  channel_id text NOT NULL REFERENCES retainflow.dim_channel(channel_id),
-  agent_id text REFERENCES retainflow.dim_agent(agent_id),
+  channel_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_channel(channel_id),
+  agent_id text REFERENCES churn_retention_ai_agents.dim_agent(agent_id),
   accepted_flag boolean NOT NULL,
   retained_90d_flag boolean NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.customer_360_snapshot (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.customer_360_snapshot (
   observation_date date NOT NULL,
-  customer_id text NOT NULL REFERENCES retainflow.dim_customer(customer_id),
+  customer_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_customer(customer_id),
   split_name text NOT NULL CHECK (split_name IN ('train', 'validation', 'test', 'backtest')),
   tenure_months integer NOT NULL,
   active_policy_count integer NOT NULL,
@@ -324,9 +324,9 @@ CREATE TABLE IF NOT EXISTS retainflow.customer_360_snapshot (
   PRIMARY KEY (observation_date, customer_id)
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.churn_label (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.churn_label (
   observation_date date NOT NULL,
-  customer_id text NOT NULL REFERENCES retainflow.dim_customer(customer_id),
+  customer_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_customer(customer_id),
   split_name text NOT NULL CHECK (split_name IN ('train', 'validation', 'test', 'backtest')),
   prediction_horizon_days integer NOT NULL,
   churn_label integer NOT NULL CHECK (churn_label IN (0, 1)),
@@ -343,25 +343,25 @@ CREATE TABLE IF NOT EXISTS retainflow.churn_label (
   PRIMARY KEY (observation_date, customer_id)
 );
 
-ALTER TABLE retainflow.churn_label
+ALTER TABLE churn_retention_ai_agents.churn_label
   ADD COLUMN IF NOT EXISTS churn_date date;
 
-ALTER TABLE retainflow.churn_label
+ALTER TABLE churn_retention_ai_agents.churn_label
   ADD COLUMN IF NOT EXISTS customer_lifecycle_status text;
 
-UPDATE retainflow.churn_label
+UPDATE churn_retention_ai_agents.churn_label
 SET churn_date = observation_date + prediction_horizon_days
 WHERE churn_label = 1
   AND churn_date IS NULL;
 
-UPDATE retainflow.churn_label
+UPDATE churn_retention_ai_agents.churn_label
 SET customer_lifecycle_status = CASE
   WHEN churn_label = 1 THEN 'CHURNED_WITHIN_HORIZON'
   ELSE 'ACTIVE_OBSERVED'
 END
 WHERE customer_lifecycle_status IS NULL;
 
-ALTER TABLE retainflow.churn_label
+ALTER TABLE churn_retention_ai_agents.churn_label
   ALTER COLUMN customer_lifecycle_status SET NOT NULL;
 
 DO $$
@@ -370,9 +370,9 @@ BEGIN
     SELECT 1
     FROM pg_constraint
     WHERE conname = 'churn_label_lifecycle_status_check'
-      AND conrelid = 'retainflow.churn_label'::regclass
+      AND conrelid = 'churn_retention_ai_agents.churn_label'::regclass
   ) THEN
-    ALTER TABLE retainflow.churn_label
+    ALTER TABLE churn_retention_ai_agents.churn_label
       ADD CONSTRAINT churn_label_lifecycle_status_check
       CHECK (customer_lifecycle_status IN ('ACTIVE_OBSERVED', 'CHURNED_WITHIN_HORIZON'));
   END IF;
@@ -381,9 +381,9 @@ BEGIN
     SELECT 1
     FROM pg_constraint
     WHERE conname = 'churn_label_date_consistency'
-      AND conrelid = 'retainflow.churn_label'::regclass
+      AND conrelid = 'churn_retention_ai_agents.churn_label'::regclass
   ) THEN
-    ALTER TABLE retainflow.churn_label
+    ALTER TABLE churn_retention_ai_agents.churn_label
       ADD CONSTRAINT churn_label_date_consistency CHECK (
         (churn_label = 1 AND churn_date IS NOT NULL AND customer_lifecycle_status = 'CHURNED_WITHIN_HORIZON')
         OR (churn_label = 0 AND churn_date IS NULL AND customer_lifecycle_status = 'ACTIVE_OBSERVED')
@@ -391,9 +391,9 @@ BEGIN
   END IF;
 END $$;
 
-CREATE TABLE IF NOT EXISTS retainflow.churn_prediction (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.churn_prediction (
   observation_date date NOT NULL,
-  customer_id text NOT NULL REFERENCES retainflow.dim_customer(customer_id),
+  customer_id text NOT NULL REFERENCES churn_retention_ai_agents.dim_customer(customer_id),
   split_name text NOT NULL CHECK (split_name IN ('validation', 'test', 'backtest', 'scoring')),
   churn_probability numeric(8,6) NOT NULL,
   predicted_churn_label integer NOT NULL CHECK (predicted_churn_label IN (0, 1)),
@@ -405,7 +405,7 @@ CREATE TABLE IF NOT EXISTS retainflow.churn_prediction (
   PRIMARY KEY (observation_date, customer_id, model_name, mlflow_run_id)
 );
 
-CREATE TABLE IF NOT EXISTS retainflow.generation_batch (
+CREATE TABLE IF NOT EXISTS churn_retention_ai_agents.generation_batch (
   batch_id text PRIMARY KEY,
   run_started_at timestamptz NOT NULL,
   run_finished_at timestamptz,
@@ -419,23 +419,23 @@ CREATE TABLE IF NOT EXISTS retainflow.generation_batch (
   created_by text NOT NULL DEFAULT current_user
 );
 
-CREATE INDEX IF NOT EXISTS idx_customer_geo ON retainflow.dim_customer(geography_id);
-CREATE INDEX IF NOT EXISTS idx_customer_agency ON retainflow.dim_customer(home_agency_id);
-CREATE INDEX IF NOT EXISTS idx_policy_customer ON retainflow.fact_policy(customer_id);
-CREATE INDEX IF NOT EXISTS idx_policy_status ON retainflow.fact_policy(policy_status);
-CREATE INDEX IF NOT EXISTS idx_payment_customer_due ON retainflow.fact_payment(customer_id, due_date);
-CREATE INDEX IF NOT EXISTS idx_claim_customer_date ON retainflow.fact_claim(customer_id, claim_date);
-CREATE INDEX IF NOT EXISTS idx_interaction_customer_date ON retainflow.fact_interaction(customer_id, interaction_datetime);
-CREATE INDEX IF NOT EXISTS idx_service_customer_opened ON retainflow.fact_customer_service(customer_id, opened_datetime);
-CREATE INDEX IF NOT EXISTS idx_campaign_customer_contact ON retainflow.fact_campaign_contact(customer_id, contact_datetime);
-CREATE INDEX IF NOT EXISTS idx_quote_customer_date ON retainflow.fact_quote(customer_id, quote_date);
-CREATE INDEX IF NOT EXISTS idx_retention_customer_date ON retainflow.fact_retention_action(customer_id, action_date);
-CREATE INDEX IF NOT EXISTS idx_snapshot_split ON retainflow.customer_360_snapshot(split_name, observation_date);
-CREATE INDEX IF NOT EXISTS idx_label_split ON retainflow.churn_label(split_name, observation_date);
-CREATE INDEX IF NOT EXISTS idx_prediction_split ON retainflow.churn_prediction(split_name, observation_date);
+CREATE INDEX IF NOT EXISTS idx_customer_geo ON churn_retention_ai_agents.dim_customer(geography_id);
+CREATE INDEX IF NOT EXISTS idx_customer_agency ON churn_retention_ai_agents.dim_customer(home_agency_id);
+CREATE INDEX IF NOT EXISTS idx_policy_customer ON churn_retention_ai_agents.fact_policy(customer_id);
+CREATE INDEX IF NOT EXISTS idx_policy_status ON churn_retention_ai_agents.fact_policy(policy_status);
+CREATE INDEX IF NOT EXISTS idx_payment_customer_due ON churn_retention_ai_agents.fact_payment(customer_id, due_date);
+CREATE INDEX IF NOT EXISTS idx_claim_customer_date ON churn_retention_ai_agents.fact_claim(customer_id, claim_date);
+CREATE INDEX IF NOT EXISTS idx_interaction_customer_date ON churn_retention_ai_agents.fact_interaction(customer_id, interaction_datetime);
+CREATE INDEX IF NOT EXISTS idx_service_customer_opened ON churn_retention_ai_agents.fact_customer_service(customer_id, opened_datetime);
+CREATE INDEX IF NOT EXISTS idx_campaign_customer_contact ON churn_retention_ai_agents.fact_campaign_contact(customer_id, contact_datetime);
+CREATE INDEX IF NOT EXISTS idx_quote_customer_date ON churn_retention_ai_agents.fact_quote(customer_id, quote_date);
+CREATE INDEX IF NOT EXISTS idx_retention_customer_date ON churn_retention_ai_agents.fact_retention_action(customer_id, action_date);
+CREATE INDEX IF NOT EXISTS idx_snapshot_split ON churn_retention_ai_agents.customer_360_snapshot(split_name, observation_date);
+CREATE INDEX IF NOT EXISTS idx_label_split ON churn_retention_ai_agents.churn_label(split_name, observation_date);
+CREATE INDEX IF NOT EXISTS idx_prediction_split ON churn_retention_ai_agents.churn_prediction(split_name, observation_date);
 
-COMMENT ON SCHEMA retainflow IS 'RetainFlow PostgreSQL source system for French insurance retention data.';
-COMMENT ON TABLE retainflow.dim_agency IS 'French insurance agencies and operational hubs; the local substitute for Databricks-centric organizational context.';
-COMMENT ON TABLE retainflow.customer_360_snapshot IS 'ML-ready customer features split into train, validation, test, and backtest windows.';
-COMMENT ON TABLE retainflow.churn_label IS 'Synthetic churn labels generated from business signals for supervised learning and later SHAP explainability.';
-COMMENT ON TABLE retainflow.churn_prediction IS 'Local churn scores produced by the PostgreSQL and MLflow training pipeline.';
+COMMENT ON SCHEMA churn_retention_ai_agents IS 'Churn Retention AI Agents PostgreSQL source system for French insurance retention data.';
+COMMENT ON TABLE churn_retention_ai_agents.dim_agency IS 'French insurance agencies and operational hubs; the local substitute for Databricks-centric organizational context.';
+COMMENT ON TABLE churn_retention_ai_agents.customer_360_snapshot IS 'ML-ready customer features split into train, validation, test, and backtest windows.';
+COMMENT ON TABLE churn_retention_ai_agents.churn_label IS 'Synthetic churn labels generated from business signals for supervised learning and later SHAP explainability.';
+COMMENT ON TABLE churn_retention_ai_agents.churn_prediction IS 'Local churn scores produced by the PostgreSQL and MLflow training pipeline.';

@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from retainflow.agents import StrategyRAGAgent, SupervisorAgent
-from retainflow.config import load_churn_model_config
-from retainflow.rag import StrategyDocumentLoader, StrategyRetriever
+from churn_retention_ai_agents.agents import StrategyRAGAgent, SupervisorAgent
+from churn_retention_ai_agents.config import load_churn_model_config
+from churn_retention_ai_agents.rag import StrategyDocumentLoader, StrategyRetriever
 
 
 def test_strategy_document_loader_reads_marketing_docs() -> None:

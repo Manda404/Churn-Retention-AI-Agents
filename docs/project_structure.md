@@ -1,9 +1,9 @@
-# RetainFlow - Project Structure
+# Churn Retention AI Agents - Project Structure
 
 ```text
-RetainFlow/
+Churn Retention AI Agents/
 ├── config/                  YAML configuration files
-├── app/                     local RetainFlow agent web console
+├── app/                     local Churn Retention AI Agents web console
 ├── data/
 │   ├── docs/                versioned RAG documents for strategy and business knowledge
 │   ├── raw/                 generated source CSV files
@@ -18,7 +18,7 @@ RetainFlow/
 │   └── tables/              generated reporting tables
 ├── scripts/                 thin command wrappers
 ├── sql/postgres/            PostgreSQL DDL
-├── src/retainflow/          production Python package
+├── src/churn_retention_ai_agents/          production Python package
 │   ├── data/                PostgreSQL loading, CSV ETL, bootstrap, temporal splitting
 │   ├── features/            feature engineering and preprocessing contracts
 │   ├── generation/          synthetic business data generation
@@ -36,34 +36,34 @@ RetainFlow/
 └── tests/                   automated tests
 ```
 
-The notebooks should show the steps clearly, but reusable logic belongs in `src/retainflow`.
+The notebooks should show the steps clearly, but reusable logic belongs in `src/churn_retention_ai_agents`.
 MLflow tracking is configured through `MLFLOW_TRACKING_URI` or `config/churn_model.yml`.
 
 ## Active Python Modules
 
 ```text
-src/retainflow/data/bootstrap.py          class-based PostgreSQL bootstrap workflow
-src/retainflow/data/csv_etl.py            CSV generation and PostgreSQL loading helpers
-src/retainflow/data/dataset.py            ChurnDatasetLoader and SQLAlchemy DSN helper
-src/retainflow/data/splitting.py          TemporalDatasetSplitter and DatasetSplit
-src/retainflow/features/engineering.py    churn feature engineering from business dates/signals
-src/retainflow/features/preprocessing.py  train-fitted preprocessing and feature contract
-src/retainflow/models/catboost_churn.py   ChurnModelTrainer and CatBoost model helpers
-src/retainflow/models/optimization.py     first CatBoost search-space helpers
-src/retainflow/evaluation/metrics.py      binary metrics and confusion matrix reporter
-src/retainflow/evaluation/visualization.py class distribution plotter
-src/retainflow/explainability/shap.py     SHAP summaries, plot, and agent payload
-src/retainflow/tools/sql_tool.py          read-only SQL execution for agents
-src/retainflow/tools/kpi_tool.py          curated business KPI queries
-src/retainflow/tools/customer_profile_tool.py customer 360 context retrieval
-src/retainflow/tools/visualization_tool.py Plotly Express visualization generation
-src/retainflow/tools/rag_tool.py          targeted marketing strategy retrieval
-src/retainflow/rag/retriever.py           local TF-IDF retrieval for strategy docs
-src/retainflow/agents/supervisor.py       first local supervisor/router agent
-src/retainflow/api/app.py                 FastAPI application for the local web console
-src/retainflow/pipelines/build_dataset.py data pipeline CLI
-src/retainflow/pipelines/train_churn.py   training pipeline CLI and MLflow logging
+src/churn_retention_ai_agents/data/bootstrap.py          class-based PostgreSQL bootstrap workflow
+src/churn_retention_ai_agents/data/csv_etl.py            CSV generation and PostgreSQL loading helpers
+src/churn_retention_ai_agents/data/dataset.py            ChurnDatasetLoader and SQLAlchemy DSN helper
+src/churn_retention_ai_agents/data/splitting.py          TemporalDatasetSplitter and DatasetSplit
+src/churn_retention_ai_agents/features/engineering.py    churn feature engineering from business dates/signals
+src/churn_retention_ai_agents/features/preprocessing.py  train-fitted preprocessing and feature contract
+src/churn_retention_ai_agents/models/catboost_churn.py   ChurnModelTrainer and CatBoost model helpers
+src/churn_retention_ai_agents/models/optimization.py     first CatBoost search-space helpers
+src/churn_retention_ai_agents/evaluation/metrics.py      binary metrics and confusion matrix reporter
+src/churn_retention_ai_agents/evaluation/visualization.py class distribution plotter
+src/churn_retention_ai_agents/explainability/shap.py     SHAP summaries, plot, and agent payload
+src/churn_retention_ai_agents/tools/sql_tool.py          read-only SQL execution for agents
+src/churn_retention_ai_agents/tools/kpi_tool.py          curated business KPI queries
+src/churn_retention_ai_agents/tools/customer_profile_tool.py customer 360 context retrieval
+src/churn_retention_ai_agents/tools/visualization_tool.py Plotly Express visualization generation
+src/churn_retention_ai_agents/tools/rag_tool.py          targeted marketing strategy retrieval
+src/churn_retention_ai_agents/rag/retriever.py           local TF-IDF retrieval for strategy docs
+src/churn_retention_ai_agents/agents/supervisor.py       first local supervisor/router agent
+src/churn_retention_ai_agents/api/app.py                 FastAPI application for the local web console
+src/churn_retention_ai_agents/pipelines/build_dataset.py data pipeline CLI
+src/churn_retention_ai_agents/pipelines/train_churn.py   training pipeline CLI and MLflow logging
 ```
 
-`src/retainflow/modeling/` remains only as a backward-compatible layer while notebooks
+`src/churn_retention_ai_agents/modeling/` remains only as a backward-compatible layer while notebooks
 and scripts migrate to the new data science architecture.

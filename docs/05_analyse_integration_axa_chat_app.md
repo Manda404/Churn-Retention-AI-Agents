@@ -1,4 +1,4 @@
-# Analyse D'Integration - AXA Retention Chat App V2 Vers RetainFlow
+# Analyse D'Integration - AXA Retention Chat App V2 Vers Churn Retention AI Agents
 
 ## 1. Objectif
 
@@ -8,12 +8,12 @@ Le projet source analyse est:
 /Users/surelmanda/2-LLops-Databricks-Projects/AXA-Retention-Agent/axa_retention_chat_app_v2
 ```
 
-L'objectif n'est pas de copier ce projet dans RetainFlow. L'objectif est d'identifier ce qui est utile, ce qui est trop simplifie, puis de l'adapter intelligemment a l'architecture RetainFlow.
+L'objectif n'est pas de copier ce projet dans Churn Retention AI Agents. L'objectif est d'identifier ce qui est utile, ce qui est trop simplifie, puis de l'adapter intelligemment a l'architecture Churn Retention AI Agents.
 
 Projet cible:
 
 ```text
-/Users/surelmanda/2-LLops-Databricks-Projects/RetainFlow
+/Users/surelmanda/2-LLops-Databricks-Projects/Churn-Retention-AI-Agents
 ```
 
 ## 2. Resume Du Projet AXA
@@ -75,7 +75,7 @@ La partie la plus interessante est l'experience produit:
 - statut de connexion API;
 - separation backend / frontend.
 
-Cette experience est utile pour RetainFlow car elle montre bien la valeur metier d'un agent:
+Cette experience est utile pour Churn Retention AI Agents car elle montre bien la valeur metier d'un agent:
 
 ```text
 Question conseiller -> analyse client -> risque -> raisons -> strategie -> action.
@@ -90,7 +90,7 @@ GET /health
 POST /chat
 ```
 
-Pour RetainFlow, cette API doit etre enrichie:
+Pour Churn Retention AI Agents, cette API doit etre enrichie:
 
 ```text
 GET  /health
@@ -119,7 +119,7 @@ rag_rules
 recommendation
 ```
 
-Cette idee est bonne. Dans RetainFlow, elle doit etre adaptee vers:
+Cette idee est bonne. Dans Churn Retention AI Agents, elle doit etre adaptee vers:
 
 ```text
 answer
@@ -157,11 +157,11 @@ client recent -> +0.10
 mono-contrat -> +0.10
 ```
 
-Ce n'est pas adapte a RetainFlow.
+Ce n'est pas adapte a Churn Retention AI Agents.
 
 Pourquoi:
 
-- RetainFlow a deja un modele CatBoost;
+- Churn Retention AI Agents a deja un modele CatBoost;
 - les predictions sont sauvegardees dans PostgreSQL;
 - le run MLflow est trace;
 - les artefacts SHAP existent;
@@ -171,7 +171,7 @@ Decision:
 
 ```text
 Ne pas reprendre compute_churn_score.
-Utiliser retainflow.churn_prediction et le futur ModelTool/API.
+Utiliser churn_retention_ai_agents.churn_prediction et le futur ModelTool/API.
 ```
 
 ### Ne Pas Copier Le CSV Client
@@ -184,15 +184,15 @@ backend/data/customer_360_sample.csv
 
 Ce CSV sert seulement a une demonstration.
 
-Dans RetainFlow, la source de verite est:
+Dans Churn Retention AI Agents, la source de verite est:
 
 ```text
 PostgreSQL
-retainflow.dim_customer
-retainflow.customer_360_snapshot
-retainflow.churn_prediction
-retainflow.retention_priority_queue
-retainflow.retention_recommendation
+churn_retention_ai_agents.dim_customer
+churn_retention_ai_agents.customer_360_snapshot
+churn_retention_ai_agents.churn_prediction
+churn_retention_ai_agents.retention_priority_queue
+churn_retention_ai_agents.retention_recommendation
 ```
 
 Decision:
@@ -220,7 +220,7 @@ Rendez-vous conseiller prioritaire.
 Pack Auto + Habitation.
 ```
 
-Dans RetainFlow, on a deja un corpus plus riche:
+Dans Churn Retention AI Agents, on a deja un corpus plus riche:
 
 ```text
 data/docs/strategy_marketing/
@@ -230,22 +230,22 @@ Decision:
 
 ```text
 Ne pas copier brutalement les fichiers AXA.
-Transformer les idees AXA en documents metier RetainFlow plus complets.
+Transformer les idees AXA en documents metier Churn Retention AI Agents plus complets.
 ```
 
-## 5. Mapping AXA Vers RetainFlow
+## 5. Mapping AXA Vers Churn Retention AI Agents
 
-| AXA Chat App V2 | RetainFlow cible | Decision |
+| AXA Chat App V2 | Churn Retention AI Agents cible | Decision |
 |---|---|---|
-| `backend/app/main.py` | `src/retainflow/api/app.py` | Adapter |
-| `backend/app/schemas.py` | `src/retainflow/api/schemas.py` | Adapter |
-| `backend/app/agent_service.py` | `src/retainflow/agents/supervisor.py` + tools | Ne pas copier |
+| `backend/app/main.py` | `src/churn_retention_ai_agents/api/app.py` | Adapter |
+| `backend/app/schemas.py` | `src/churn_retention_ai_agents/api/schemas.py` | Adapter |
+| `backend/app/agent_service.py` | `src/churn_retention_ai_agents/agents/supervisor.py` + tools | Ne pas copier |
 | `compute_churn_score` | `churn_prediction` + futur `ModelTool` | Supprimer |
-| `customer_360_sample.csv` | PostgreSQL RetainFlow | Supprimer |
+| `customer_360_sample.csv` | PostgreSQL Churn Retention AI Agents | Supprimer |
 | `backend/rag/documents` | `data/docs/strategy_marketing` | Enrichir |
-| `frontend/index.html` | future app RetainFlow | Adapter visuellement |
-| `frontend/app.js` | future app RetainFlow | Adapter contrats API |
-| `frontend/style.css` | future app RetainFlow | Refaire style RetainFlow |
+| `frontend/index.html` | future app Churn Retention AI Agents | Adapter visuellement |
+| `frontend/app.js` | future app Churn Retention AI Agents | Adapter contrats API |
+| `frontend/style.css` | future app Churn Retention AI Agents | Refaire style Churn Retention AI Agents |
 | timeline SQL/ML/RAG/Reco | timeline agents/tools | Recuperer l'idee |
 | risk ring | churn probability panel | Recuperer l'idee |
 | quick question cards | question templates metier | Recuperer l'idee |
@@ -253,8 +253,8 @@ Transformer les idees AXA en documents metier RetainFlow plus complets.
 ## 6. Architecture D'Integration Proposee
 
 ```text
-RetainFlow
-  src/retainflow/
+Churn Retention AI Agents
+  src/churn_retention_ai_agents/
     agents/
       supervisor.py
       sql_agent.py
@@ -287,19 +287,19 @@ RetainFlow
     style.css
 ```
 
-Le dossier `src/retainflow/api` doit exposer les agents existants.
+Le dossier `src/churn_retention_ai_agents/api` doit exposer les agents existants.
 
-Le dossier `app` doit contenir le frontend RetainFlow. Il ne doit pas etre une copie AXA, mais une interface adaptee a:
+Le dossier `app` doit contenir le frontend Churn Retention AI Agents. Il ne doit pas etre une copie AXA, mais une interface adaptee a:
 
-- RetainFlow;
+- Churn Retention AI Agents;
 - PostgreSQL local;
-- agents RetainFlow;
+- agents Churn Retention AI Agents;
 - SHAP;
 - RAG marketing;
 - visualisations Plotly;
 - recommandations a validation humaine.
 
-## 7. Contrat API RetainFlow Propose
+## 7. Contrat API Churn Retention AI Agents Propose
 
 ### `POST /chat`
 
@@ -405,7 +405,7 @@ Dans AXA:
 SQL Tool -> ML Scoring -> RAG Rules -> Recommendation
 ```
 
-Dans RetainFlow:
+Dans Churn Retention AI Agents:
 
 ```text
 Supervisor -> SQL/Profile -> Prediction -> SHAP -> RAG Strategy -> Recommendation -> Email/Visual
@@ -428,7 +428,7 @@ RetentionAdvisorAgent -> StrategyRAGAgent -> EmailDraftingAgent
 
 ### Panneau De Score
 
-Le risk ring AXA est une bonne idee. Dans RetainFlow, il doit afficher:
+Le risk ring AXA est une bonne idee. Dans Churn Retention AI Agents, il doit afficher:
 
 - `churn_probability`;
 - `churn_risk_band`;
@@ -441,7 +441,7 @@ Le risk ring AXA est une bonne idee. Dans RetainFlow, il doit afficher:
 
 Dans AXA, les facteurs viennent de regles manuelles.
 
-Dans RetainFlow, ils doivent venir de:
+Dans Churn Retention AI Agents, ils doivent venir de:
 
 - `action_reason`;
 - `business_context`;
@@ -452,7 +452,7 @@ Dans RetainFlow, ils doivent venir de:
 
 Dans AXA, les regles sont affichees telles quelles.
 
-Dans RetainFlow, il faut afficher:
+Dans Churn Retention AI Agents, il faut afficher:
 
 - titre du document;
 - score de similarite;
@@ -462,12 +462,12 @@ Dans RetainFlow, il faut afficher:
 
 ## 9. Plan D'Implementation
 
-### Phase 1 - Backend API RetainFlow
+### Phase 1 - Backend API Churn Retention AI Agents
 
 Creer:
 
 ```text
-src/retainflow/api/
+src/churn_retention_ai_agents/api/
   __init__.py
   app.py
   schemas.py
@@ -490,7 +490,7 @@ POST /rag/search
 GET /customers/{customer_id}/profile
 ```
 
-### Phase 2 - Frontend RetainFlow
+### Phase 2 - Frontend Churn Retention AI Agents
 
 Creer:
 
@@ -530,7 +530,7 @@ regles_conformite.md
 politique_retention.md
 ```
 
-Mais en version RetainFlow enrichie, pas en copie brute du projet AXA.
+Mais en version Churn Retention AI Agents enrichie, pas en copie brute du projet AXA.
 
 ## 10. Decision Finale
 
@@ -558,8 +558,8 @@ Ce qu'on construit a la place:
 
 ```text
 Frontend inspire du projet AXA
-+ API RetainFlow
-+ agents RetainFlow
++ API Churn Retention AI Agents
++ agents Churn Retention AI Agents
 + PostgreSQL
 + MLflow
 + SHAP

@@ -1,8 +1,8 @@
-"""Run the RetainFlow churn training pipeline."""
+"""Run the Churn Retention AI Agents churn training pipeline."""
 
 from __future__ import annotations
 
-from retainflow.pipelines.train_churn import main
+from churn_retention_ai_agents.pipelines.train_churn import main
 
 if __name__ == "__main__":
     main()

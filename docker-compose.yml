@@ -1,22 +1,22 @@
 services:
   postgres:
     image: postgres:16
-    container_name: retainflow-postgres
+    container_name: churn-retention-ai-agents-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: retainflow
-      POSTGRES_USER: retainflow
-      POSTGRES_PASSWORD: retainflow
+      POSTGRES_DB: churn_retention_ai_agents
+      POSTGRES_USER: churn_retention_ai_agents
+      POSTGRES_PASSWORD: churn_retention_ai_agents
     ports:
       - "55432:5432"
     volumes:
-      - retainflow_postgres_data:/var/lib/postgresql/data
+      - churn_retention_ai_agents_postgres_data:/var/lib/postgresql/data
       - ./sql/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U retainflow -d retainflow"]
+      test: ["CMD-SHELL", "pg_isready -U churn_retention_ai_agents -d churn_retention_ai_agents"]
       interval: 5s
       timeout: 5s
       retries: 10
 
 volumes:
-  retainflow_postgres_data:
+  churn_retention_ai_agents_postgres_data:

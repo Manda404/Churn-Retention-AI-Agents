@@ -1,6 +1,6 @@
 # Corpus RAG - Strategies Marketing Et Retention
 
-Ce dossier contient le corpus documentaire utilise par `StrategyRAGAgent` et par le workflow de Corrective RAG de RetainFlow.
+Ce dossier contient le corpus documentaire utilise par `StrategyRAGAgent` et par le workflow de Corrective RAG de Churn Retention AI Agents.
 
 Chaque document est redige comme une fiche operationnelle pour une equipe retention assurance. Le but n'est pas de stocker du texte generique, mais de fournir au RAG des decisions metier reutilisables dans les reponses agentiques.
 
@@ -9,7 +9,7 @@ Chaque document est redige comme une fiche operationnelle pour une equipe retent
 Chaque fiche contient :
 
 - le segment client cible ;
-- les signaux de risque observables dans les tables RetainFlow ;
+- les signaux de risque observables dans les tables Churn Retention AI Agents ;
 - le diagnostic metier a confirmer ;
 - la strategie recommandee ;
 - le canal conseille ;
@@ -30,7 +30,7 @@ Chaque fiche contient :
 | `strategie_sinistre_recent.md` | Sinistre recent, indemnisation sensible, besoin d'accompagnement. |
 | `strategie_client_haute_valeur.md` | Client rentable ou multi-contrats avec risque eleve. |
 
-## Utilisation Dans RetainFlow
+## Utilisation Dans Churn Retention AI Agents
 
 Le RAG suit une logique corrective :
 

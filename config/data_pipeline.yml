@@ -20,10 +20,10 @@ snapshot_dates:
 prediction_horizon_days: 90
 country_focus: France
 postgres:
-  dsn_env: RETAINFLOW_POSTGRES_DSN
-  default_dsn: "postgresql://retainflow:retainflow@localhost:55432/retainflow"
-  schema: retainflow
+  dsn_env: CHURN_RETENTION_AI_AGENTS_POSTGRES_DSN
+  default_dsn: "postgresql://churn_retention_ai_agents:churn_retention_ai_agents@localhost:55432/churn_retention_ai_agents"
+  schema: churn_retention_ai_agents
 docker:
   service_name: postgres
 csv:
-  output_dir: data/raw/retainflow_csv
+  output_dir: data/raw/churn_retention_ai_agents_csv

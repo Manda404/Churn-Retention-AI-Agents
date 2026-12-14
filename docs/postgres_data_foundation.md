@@ -1,4 +1,4 @@
-# RetainFlow PostgreSQL Data Foundation
+# Churn Retention AI Agents PostgreSQL Data Foundation
 
 Cette brique remplace la creation des tables Databricks pour la premiere etape du projet. PostgreSQL devient la source operationnelle locale: tables relationnelles, contraintes, cles et donnees synthetiques realistes focalisees sur la France.
 
@@ -13,16 +13,16 @@ Le conteneur expose:
 ```text
 host: localhost
 port: 55432
-database: retainflow
-user: retainflow
-password: retainflow
-schema: retainflow
+database: churn_retention_ai_agents
+user: churn_retention_ai_agents
+password: churn_retention_ai_agents
+schema: churn_retention_ai_agents
 ```
 
 ## Generer Les CSV Puis Alimenter La Base
 
 ```bash
-poetry run python -m retainflow.pipelines.build_dataset --reset --n-customers 10000
+poetry run python -m churn_retention_ai_agents.pipelines.build_dataset --reset --n-customers 10000
 ```
 
 Le flux est volontairement decoupe:
@@ -34,7 +34,7 @@ generation Python -> fichiers CSV par table -> ETL sequentiel -> PostgreSQL
 Les CSV sont ecrits ici par defaut:
 
 ```text
-data/raw/retainflow_csv/
+data/raw/churn_retention_ai_agents_csv/
 ```
 
 Les donnees CSV contiennent aussi des imperfections controlees: valeurs manquantes sur des champs optionnels, satisfactions absentes, agents absents sur certains canaux, dates de fermeture absentes, etc. Ces cas servent ensuite au preprocessing.
@@ -63,14 +63,14 @@ backtest    2026-01-01 a 2026-06-30
 
 ```sql
 SELECT split_name, count(*), avg(churn_label)
-FROM retainflow.churn_label
+FROM churn_retention_ai_agents.churn_label
 GROUP BY split_name
 ORDER BY split_name;
 
 SELECT agency_name, region, count(*) AS customers
-FROM retainflow.dim_customer c
-JOIN retainflow.dim_agency a ON a.agency_id = c.home_agency_id
-JOIN retainflow.dim_geography g ON g.geography_id = a.geography_id
+FROM churn_retention_ai_agents.dim_customer c
+JOIN churn_retention_ai_agents.dim_agency a ON a.agency_id = c.home_agency_id
+JOIN churn_retention_ai_agents.dim_geography g ON g.geography_id = a.geography_id
 GROUP BY agency_name, region
 ORDER BY customers DESC
 LIMIT 10;

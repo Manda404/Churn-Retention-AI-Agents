@@ -1,6 +1,6 @@
-# RetainFlow
+# Churn Retention AI Agents
 
-RetainFlow est un projet data science et agentique autour d'une question métier simple :
+Churn Retention AI Agents est un projet data science et agentique autour d'une question métier simple :
 
 > Quels clients risquent de résilier leur contrat d'assurance, pourquoi, et quelles actions concrètes un conseiller peut-il engager pour les retenir ?
 
@@ -10,7 +10,7 @@ L'objectif n'est pas seulement de produire un score. L'objectif est d'aider un c
 
 ## Présentation Du Projet
 
-RetainFlow est une plateforme analytique et agentique pour la rétention client dans l'assurance. Elle simule un système d'information assurance complet, entraîne un modèle de prédiction du churn, explique les facteurs de risque avec SHAP, construit une file de clients prioritaires et expose le tout dans une interface web locale pilotée par une API FastAPI.
+Churn Retention AI Agents est une plateforme analytique et agentique pour la rétention client dans l'assurance. Elle simule un système d'information assurance complet, entraîne un modèle de prédiction du churn, explique les facteurs de risque avec SHAP, construit une file de clients prioritaires et expose le tout dans une interface web locale pilotée par une API FastAPI.
 
 Le projet couvre le cycle complet d'un cas d'usage data science métier :
 
@@ -25,25 +25,25 @@ Le projet couvre le cycle complet d'un cas d'usage data science métier :
 - recommandation d'actions de rétention ;
 - interrogation du système avec des agents SQL, KPI, RAG, visualisation et email.
 
-RetainFlow est donc à la fois un projet machine learning, un socle data engineering local, et une première version d'assistant métier capable de transformer des prédictions en décisions actionnables.
+Churn Retention AI Agents est donc à la fois un projet machine learning, un socle data engineering local, et une première version d'assistant métier capable de transformer des prédictions en décisions actionnables.
 
 ## État Actuel
 
-RetainFlow fonctionne aujourd'hui comme une plateforme locale de démonstration avancée. Les pipelines data, le modèle CatBoost, les tables de priorité, le RAG local, l'API FastAPI et l'interface React/Vite sont présents et testés.
+Churn Retention AI Agents fonctionne aujourd'hui comme une plateforme locale de démonstration avancée. Les pipelines data, le modèle CatBoost, les tables de priorité, le RAG local, l'API FastAPI et l'interface React/Vite sont présents et testés.
 
 Quelques limites sont assumées explicitement :
 
 - le scoring churn servi par les agents s'appuie sur les prédictions batch persistées dans PostgreSQL ;
 - le scoring live CatBoost existe comme frontière de service, mais reste indisponible tant que les artefacts modèle et preprocessing ne sont pas persistés ;
 - les explications SHAP exposées sont globales ou indisponibles ; elles ne sont pas présentées comme des explications locales client si les valeurs locales manquent ;
-- CrewAI pilote le plan d'orchestration des parcours client, tandis que les outils métier RetainFlow exécutent les opérations data, ML, SHAP, RAG, recommandation et email ;
+- CrewAI pilote le plan d'orchestration des parcours client, tandis que les outils métier Churn Retention AI Agents exécutent les opérations data, ML, SHAP, RAG, recommandation et email ;
 - l'API est prévue pour un usage local de développement, pas pour une exposition publique sans authentification, autorisation et rate limiting.
 
 ## Problématique
 
 Dans une compagnie d'assurance, une résiliation est rarement causée par un seul événement. Elle peut venir d'une hausse de prime, d'un sinistre mal vécu, d'un paiement rejeté, d'une faible interaction avec l'agence, d'une pression concurrentielle ou d'un manque de réponse commerciale.
 
-RetainFlow cherche donc à répondre à ces questions :
+Churn Retention AI Agents cherche donc à répondre à ces questions :
 
 - quels clients présentent le plus fort risque de churn ;
 - quels signaux expliquent ce risque ;
@@ -59,7 +59,7 @@ Un utilisateur métier doit pouvoir poser une question naturelle, par exemple :
 Quels sont les 5 clients à contacter en urgence et pourquoi ?
 ```
 
-RetainFlow doit alors :
+Churn Retention AI Agents doit alors :
 
 1. comprendre l'intention de la question ;
 2. interroger PostgreSQL si des données sont nécessaires ;
@@ -69,7 +69,7 @@ RetainFlow doit alors :
 6. consulter les documents de stratégie marketing si besoin ;
 7. retourner une réponse claire, avec tableau, graphique ou brouillon d'email.
 
-## Ce Que Contient RetainFlow
+## Ce Que Contient Churn Retention AI Agents
 
 **Une base de données assurance**
 
@@ -85,20 +85,20 @@ Les rapports SHAP permettent d'expliquer les facteurs qui influencent les prédi
 
 **Des recommandations métier**
 
-RetainFlow construit une file de clients prioritaires et propose des actions de rétention lisibles : canal recommandé, justification, prochaine action et brouillon de message.
+Churn Retention AI Agents construit une file de clients prioritaires et propose des actions de rétention lisibles : canal recommandé, justification, prochaine action et brouillon de message.
 
 **Des agents**
 
 La couche agentique transforme le projet en assistant interactif. Les agents peuvent interroger SQL, produire des KPI, rechercher dans les documents marketing, générer des graphiques, expliquer une prédiction ou rédiger un email.
 
-Pour les parcours client individuels, le `SupervisorAgent` produit une décision de routage typée puis délègue à un orchestrateur CrewAI séquentiel. CrewAI porte le plan de contrôle (`Agent`, `Task`, `Crew`, `Process`, `kickoff`) tandis que les opérations sensibles restent exécutées par les outils déterministes RetainFlow: SQL, scoring churn, SHAP, RAG, recommandation et email.
+Pour les parcours client individuels, le `SupervisorAgent` produit une décision de routage typée puis délègue à un orchestrateur CrewAI séquentiel. CrewAI porte le plan de contrôle (`Agent`, `Task`, `Crew`, `Process`, `kickoff`) tandis que les opérations sensibles restent exécutées par les outils déterministes Churn Retention AI Agents: SQL, scoring churn, SHAP, RAG, recommandation et email.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
   U[Utilisateur métier] --> UI[Interface web locale]
-  UI --> API[FastAPI RetainFlow Agent API]
+  UI --> API[FastAPI Churn Retention AI Agents API]
   API --> S[SupervisorAgent]
   S --> C[CrewAI RetentionCrewOrchestrator]
 
@@ -147,7 +147,7 @@ flowchart TD
   CFG[Configuration YAML] --> GEN[Synthetic insurance data generator]
   GEN --> CSV[CSV source files]
   CSV --> ETL[CSV ETL pipeline]
-  ETL --> PG[(PostgreSQL retainflow schema)]
+  ETL --> PG[(PostgreSQL churn_retention_ai_agents schema)]
 
   PG --> SNAP[Customer 360 snapshots]
   PG --> LABEL[Churn labels]
@@ -185,7 +185,7 @@ Lecture rapide :
 ## Structure Du Projet
 
 ```text
-RetainFlow/
+Churn Retention AI Agents/
 ├── app/                  interface web locale
 ├── config/               configuration YAML
 ├── data/                 données raw, processed et documents RAG
@@ -196,13 +196,13 @@ RetainFlow/
 ├── reports/              tableaux, figures et rapports générés
 ├── scripts/              scripts utilitaires
 ├── sql/                  schéma PostgreSQL
-├── src/retainflow/       code Python de production
+├── src/churn_retention_ai_agents/       code Python de production
 └── tests/                tests automatisés
 ```
 
 Les dossiers historiques ou non essentiels ont été retirés afin de garder une architecture plus claire.
 
-Dans `src/retainflow`, les sous-modules importants sont :
+Dans `src/churn_retention_ai_agents`, les sous-modules importants sont :
 
 - `agents/` : agents spécialisés et supervisor ;
 - `crews/` : orchestration CrewAI des parcours client ;
@@ -213,7 +213,7 @@ Dans `src/retainflow`, les sous-modules importants sont :
 
 ## Interface Agentique
 
-RetainFlow propose une interface web locale pour tester les agents.
+Churn Retention AI Agents propose une interface web locale pour tester les agents.
 
 Elle permet de :
 
@@ -227,7 +227,7 @@ Elle permet de :
 
 ## Agents Créés
 
-La couche agentique de RetainFlow est organisée autour d'un `SupervisorAgent` qui reçoit une question métier, identifie l'intention, puis appelle soit un agent spécialisé direct, soit le crew client. Elle retourne une réponse structurée avec les données, les traces SQL, les explications, les sources RAG, les visuels ou les brouillons d'email nécessaires.
+La couche agentique de Churn Retention AI Agents est organisée autour d'un `SupervisorAgent` qui reçoit une question métier, identifie l'intention, puis appelle soit un agent spécialisé direct, soit le crew client. Elle retourne une réponse structurée avec les données, les traces SQL, les explications, les sources RAG, les visuels ou les brouillons d'email nécessaires.
 
 Les agents créés dans le projet sont :
 
@@ -264,14 +264,14 @@ Endpoints principaux :
 Le endpoint SQL direct reste fermé tant que la variable suivante n'est pas activée :
 
 ```bash
-RETAINFLOW_ENABLE_SQL_ENDPOINT=true
+CHURN_RETENTION_AI_AGENTS_ENABLE_SQL_ENDPOINT=true
 ```
 
 Même activé, SQL passe par `SQLTool` : une seule requête, lecture seule, allowlist de tables/schémas, paramètres contrôlés, timeout PostgreSQL et limite de lignes.
 
 ## Corrective RAG
 
-RetainFlow utilise un RAG local sur le corpus `data/docs/strategy_marketing`. Le retriever commence par rechercher les documents les plus proches de la question utilisateur, puis applique une logique corrective si les résultats sont faibles.
+Churn Retention AI Agents utilise un RAG local sur le corpus `data/docs/strategy_marketing`. Le retriever commence par rechercher les documents les plus proches de la question utilisateur, puis applique une logique corrective si les résultats sont faibles.
 
 Le workflow est le suivant :
 
@@ -285,12 +285,12 @@ Le corpus contient des fiches métier structurées pour plusieurs situations de 
 
 ## Configuration LLM Et APIs
 
-RetainFlow charge automatiquement les variables présentes dans `.env`. Le supervisor peut utiliser un LLM pour classifier l'intention d'une question métier avant d'appeler les agents spécialisés.
+Churn Retention AI Agents charge automatiquement les variables présentes dans `.env`. Le supervisor peut utiliser un LLM pour classifier l'intention d'une question métier avant d'appeler les agents spécialisés.
 
 Variables principales :
 
 ```text
-RETAINFLOW_LLM_ENABLED=true
+CHURN_RETENTION_AI_AGENTS_LLM_ENABLED=true
 LLM_PROVIDER=groq
 LLM_MODEL=llama-3.3-70b-versatile
 GROQ_API_KEY=...
@@ -330,7 +330,7 @@ docker compose up -d postgres
 Lancer l'API :
 
 ```bash
-poetry run retainflow-api
+poetry run churn-retention-ai-agents-api
 ```
 
 Dans un deuxième terminal, lancer l'interface :
@@ -349,7 +349,7 @@ http://127.0.0.1:5173
 L'interface appelle par défaut l'API sur `http://127.0.0.1:8000`. Pour changer cette URL :
 
 ```bash
-VITE_RETAINFLOW_API_BASE_URL=http://127.0.0.1:8000 npm run dev
+VITE_CHURN_RETENTION_AI_AGENTS_API_BASE_URL=http://127.0.0.1:8000 npm run dev
 ```
 
 ## Commandes Utiles
@@ -357,31 +357,31 @@ VITE_RETAINFLOW_API_BASE_URL=http://127.0.0.1:8000 npm run dev
 Construire ou reconstruire les données :
 
 ```bash
-poetry run retainflow-build-data --reset --n-customers 10000
+poetry run churn-retention-ai-agents-build-data --reset --n-customers 10000
 ```
 
 Créer le dashboard de drift :
 
 ```bash
-poetry run retainflow-drift-dashboard --config config/churn_model.yml
+poetry run churn-retention-ai-agents-drift-dashboard --config config/churn_model.yml
 ```
 
 Entraîner le modèle :
 
 ```bash
-poetry run retainflow-train-churn --config config/churn_model.yml
+poetry run churn-retention-ai-agents-train-churn --config config/churn_model.yml
 ```
 
 Construire la file de rétention :
 
 ```bash
-poetry run retainflow-build-retention-queue --config config/churn_model.yml
+poetry run churn-retention-ai-agents-build-retention-queue --config config/churn_model.yml
 ```
 
 Générer les recommandations :
 
 ```bash
-poetry run retainflow-build-retention-recommendations --config config/churn_model.yml
+poetry run churn-retention-ai-agents-build-retention-recommendations --config config/churn_model.yml
 ```
 
 Lancer les contrôles qualité :
@@ -395,12 +395,12 @@ cd app && npm run build
 Le typage statique est utile sur les modules runtime agentiques, mais le projet contient encore de la dette mypy dans certains modules historiques de génération/ETL :
 
 ```bash
-poetry run mypy src/retainflow/agents src/retainflow/crews src/retainflow/modeling src/retainflow/api src/retainflow/schemas
+poetry run mypy src/churn_retention_ai_agents/agents src/churn_retention_ai_agents/crews src/churn_retention_ai_agents/modeling src/churn_retention_ai_agents/api src/churn_retention_ai_agents/schemas
 ```
 
 ## MLflow
 
-RetainFlow utilise un MLflow local centralisé afin de suivre les expériences, les métriques, les modèles et les artefacts.
+Churn Retention AI Agents utilise un MLflow local centralisé afin de suivre les expériences, les métriques, les modèles et les artefacts.
 
 La configuration se trouve dans :
 

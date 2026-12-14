@@ -1,8 +1,8 @@
-# RetainFlow Notebooks
+# Churn Retention AI Agents Notebooks
 
 ## LLM Provider Validation Lab
 
-`llm_provider_api_tests.ipynb` is an isolated notebook for validating LLM providers before integrating them into RetainFlow.
+`llm_provider_api_tests.ipynb` is an isolated notebook for validating LLM providers before integrating them into Churn Retention AI Agents.
 
 It tests:
 
@@ -17,7 +17,7 @@ It tests:
 - controlled error handling
 - latency
 - token usage reporting when available
-- RetainFlow SupervisorAgent-specific routing decisions
+- Churn Retention AI Agents SupervisorAgent-specific routing decisions
 - capability matrix and recommendation score
 
 ## Required Environment Variables

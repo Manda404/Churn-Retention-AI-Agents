@@ -1,5 +1,5 @@
 [project]
-name = "retainflow"
+name = "churn_retention_ai_agents"
 version = "0.1.0"
 description = "Synthetic French insurance data platform for churn prediction, retention prioritization, and future agentic SQL workflows on PostgreSQL."
 readme = "README.md"
@@ -30,15 +30,15 @@ dependencies = [
 ]
 
 [tool.poetry]
-packages = [{ include = "retainflow", from = "src" }]
+packages = [{ include = "churn_retention_ai_agents", from = "src" }]
 
 [project.scripts]
-retainflow-build-data = "retainflow.pipelines.build_dataset:main"
-retainflow-drift-dashboard = "retainflow.pipelines.drift_dashboard:main"
-retainflow-train-churn = "retainflow.pipelines.train_churn:main"
-retainflow-build-retention-queue = "retainflow.pipelines.build_retention_queue:main"
-retainflow-build-retention-recommendations = "retainflow.pipelines.build_retention_recommendations:main"
-retainflow-api = "retainflow.api.app:main"
+churn-retention-ai-agents-build-data = "churn_retention_ai_agents.pipelines.build_dataset:main"
+churn-retention-ai-agents-drift-dashboard = "churn_retention_ai_agents.pipelines.drift_dashboard:main"
+churn-retention-ai-agents-train-churn = "churn_retention_ai_agents.pipelines.train_churn:main"
+churn-retention-ai-agents-build-retention-queue = "churn_retention_ai_agents.pipelines.build_retention_queue:main"
+churn-retention-ai-agents-build-retention-recommendations = "churn_retention_ai_agents.pipelines.build_retention_recommendations:main"
+churn-retention-ai-agents-api = "churn_retention_ai_agents.api.app:main"
 
 [tool.poetry.group.dev.dependencies]
 ipykernel = "^6.29.5"
@@ -66,10 +66,10 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 pythonpath = ["src", "."]
 
-[tool.retainflow.postgres]
-dsn_env = "RETAINFLOW_POSTGRES_DSN"
-default_dsn = "postgresql://retainflow:retainflow@localhost:55432/retainflow"
-schema = "retainflow"
+[tool.churn_retention_ai_agents.postgres]
+dsn_env = "CHURN_RETENTION_AI_AGENTS_POSTGRES_DSN"
+default_dsn = "postgresql://churn_retention_ai_agents:churn_retention_ai_agents@localhost:55432/churn_retention_ai_agents"
+schema = "churn_retention_ai_agents"
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]

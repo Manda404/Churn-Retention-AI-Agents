@@ -2,7 +2,7 @@ import json
 
 import pandas as pd
 
-from retainflow.explainability.shap import ShapExplainer
+from churn_retention_ai_agents.explainability.shap import ShapExplainer
 
 
 def test_shap_agent_report_contract(tmp_path) -> None:
@@ -35,7 +35,7 @@ def test_shap_agent_report_contract(tmp_path) -> None:
     report = explainer.build_agent_report(
         summary=summary,
         metrics_by_split={"test": {"auc": 0.81}},
-        model_name="retainflow_churn_catboost",
+        model_name="churn_retention_ai_agents_churn_catboost",
         run_id="run-123",
         sample_size=500,
     )

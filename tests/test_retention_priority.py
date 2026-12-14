@@ -1,6 +1,6 @@
 import pandas as pd
 
-from retainflow.retention.priority import RetentionPriorityScorer
+from churn_retention_ai_agents.retention.priority import RetentionPriorityScorer
 
 
 def _candidate(
@@ -24,7 +24,7 @@ def _candidate(
         "churn_probability": churn_probability,
         "predicted_churn_label": int(churn_probability >= 0.2),
         "churn_risk_band": "HIGH",
-        "model_name": "retainflow_churn_catboost",
+        "model_name": "churn_retention_ai_agents_churn_catboost",
         "model_version": None,
         "mlflow_run_id": "run-1",
         "scored_at": "2026-08-31T07:00:00",

@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-PROJECT_NAME := RetainFlow
+PROJECT_NAME := Churn Retention AI Agents
 CONFIG := config/churn_model.yml
 N_CUSTOMERS ?= 10000
 
@@ -79,19 +79,19 @@ postgres-stop:
 	docker compose stop postgres
 
 build-data: postgres
-	$(POETRY) run retainflow-build-data --reset --n-customers $(N_CUSTOMERS)
+	$(POETRY) run churn-retention-ai-agents-build-data --reset --n-customers $(N_CUSTOMERS)
 
 drift:
-	$(POETRY) run retainflow-drift-dashboard --config $(CONFIG)
+	$(POETRY) run churn-retention-ai-agents-drift-dashboard --config $(CONFIG)
 
 train:
-	$(POETRY) run retainflow-train-churn --config $(CONFIG)
+	$(POETRY) run churn-retention-ai-agents-train-churn --config $(CONFIG)
 
 queue:
-	$(POETRY) run retainflow-build-retention-queue --config $(CONFIG)
+	$(POETRY) run churn-retention-ai-agents-build-retention-queue --config $(CONFIG)
 
 recommendations:
-	$(POETRY) run retainflow-build-retention-recommendations --config $(CONFIG)
+	$(POETRY) run churn-retention-ai-agents-build-retention-recommendations --config $(CONFIG)
 
 pipeline: build-data drift train queue recommendations
 
@@ -101,8 +101,8 @@ api:
 		echo "API deja lancee: http://$(API_HOST):$(API_PORT)"; \
 	else \
 		echo "Lancement API: http://$(API_HOST):$(API_PORT)"; \
-		RETAINFLOW_API_HOST=$(API_HOST) RETAINFLOW_API_PORT=$(API_PORT) \
-			$(POETRY) run retainflow-api > "$(API_LOG)" 2>&1 & \
+		CHURN_RETENTION_AI_AGENTS_API_HOST=$(API_HOST) CHURN_RETENTION_AI_AGENTS_API_PORT=$(API_PORT) \
+			$(POETRY) run churn-retention-ai-agents-api > "$(API_LOG)" 2>&1 & \
 		echo $$! > "$(API_PID)"; \
 		sleep 2; \
 		echo "Logs: $(API_LOG)"; \
@@ -212,8 +212,8 @@ status:
 	fi
 
 data-status:
-	@$(PYTHON) -c "from pathlib import Path; files=['data/raw/retainflow_csv/dim_customer.csv','data/raw/retainflow_csv/customer_360_snapshot.csv','data/raw/retainflow_csv/churn_label.csv','reports/tables/retention_priority_queue.csv','reports/tables/retention_recommendation.csv','reports/tables/shap_summary.csv'];\
-print('Artefacts RetainFlow');\
+	@$(PYTHON) -c "from pathlib import Path; files=['data/raw/churn_retention_ai_agents_csv/dim_customer.csv','data/raw/churn_retention_ai_agents_csv/customer_360_snapshot.csv','data/raw/churn_retention_ai_agents_csv/churn_label.csv','reports/tables/retention_priority_queue.csv','reports/tables/retention_recommendation.csv','reports/tables/shap_summary.csv'];\
+print('Artefacts Churn Retention AI Agents');\
 [print(f'{f}: {sum(1 for _ in Path(f).open(encoding=\"utf-8\"))-1} rows' if Path(f).exists() else f'{f}: missing') for f in files]"
 
 test:

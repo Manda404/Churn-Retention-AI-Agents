@@ -1,8 +1,15 @@
 from __future__ import annotations
 
-from retainflow.evaluation.agentic.cases import AgentEvaluationCase, RAGEvaluationCase
-from retainflow.evaluation.agentic.evaluators import RAGEvaluator, RoutingEvaluator, ToolEvaluator
-from retainflow.rag import RetrievalResult
+from churn_retention_ai_agents.evaluation.agentic.cases import (
+    AgentEvaluationCase,
+    RAGEvaluationCase,
+)
+from churn_retention_ai_agents.evaluation.agentic.evaluators import (
+    RAGEvaluator,
+    RoutingEvaluator,
+    ToolEvaluator,
+)
+from churn_retention_ai_agents.rag import RetrievalResult
 
 
 def test_routing_evaluator_scores_missing_and_unnecessary_agents() -> None:

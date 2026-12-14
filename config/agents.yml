@@ -1,10 +1,10 @@
-project: RetainFlow
+project: Churn Retention AI Agents
 environment: local
 
 llm:
   provider_env: LLM_PROVIDER
   model_env: LLM_MODEL
-  enabled_env: RETAINFLOW_LLM_ENABLED
+  enabled_env: CHURN_RETENTION_AI_AGENTS_LLM_ENABLED
   default_provider: groq
   default_model: llama-3.3-70b-versatile
   api_key_env_by_provider:
@@ -13,17 +13,17 @@ llm:
   enabled: true
 
 database:
-  dsn_env: RETAINFLOW_POSTGRES_DSN
+  dsn_env: CHURN_RETENTION_AI_AGENTS_POSTGRES_DSN
   read_only: true
   default_limit: 200
 
 model:
-  name_env: RETAINFLOW_MODEL_NAME
-  api_url_env: RETAINFLOW_MODEL_API_URL
+  name_env: CHURN_RETENTION_AI_AGENTS_MODEL_NAME
+  api_url_env: CHURN_RETENTION_AI_AGENTS_MODEL_API_URL
   use_persisted_predictions_first: true
 
 rag:
-  docs_dir_env: RETAINFLOW_RAG_DOCS_DIR
+  docs_dir_env: CHURN_RETENTION_AI_AGENTS_RAG_DOCS_DIR
   default_docs_dir: data/docs/strategy_marketing
   top_k: 5
 

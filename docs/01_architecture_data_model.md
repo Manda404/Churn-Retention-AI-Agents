@@ -1,12 +1,12 @@
-# RetainFlow - Architecture Donnees PostgreSQL
+# Churn Retention AI Agents - Architecture Donnees PostgreSQL
 
 ## Decision
 
-La base operationnelle RetainFlow est maintenant PostgreSQL local. Databricks n'est plus utilise pour creer les tables ni alimenter les donnees de depart.
+La base operationnelle Churn Retention AI Agents est maintenant PostgreSQL local. Databricks n'est plus utilise pour creer les tables ni alimenter les donnees de depart.
 
 ## Objectif Metier
 
-RetainFlow simule un systeme d'information assurance en France, avec des agences regionales, des conseillers, des clients, des contrats, des paiements, des sinistres, des interactions, des campagnes et des actions de retention.
+Churn Retention AI Agents simule un systeme d'information assurance en France, avec des agences regionales, des conseillers, des clients, des contrats, des paiements, des sinistres, des interactions, des campagnes et des actions de retention.
 
 Cette base sert ensuite a trois usages:
 
@@ -19,15 +19,15 @@ Cette base sert ensuite a trois usages:
 ```text
 PostgreSQL 16 via Docker
 schema SQL: sql/postgres/00_schema.sql
-generation metier: src/retainflow/generation/synthetic.py
-generation CSV + ETL: src/retainflow/data/csv_etl.py
-orchestrateur CLI: src/retainflow/pipelines/build_dataset.py
-notebook bootstrap: notebooks/00_postgres_bootstrap_retainflow.ipynb
+generation metier: src/churn_retention_ai_agents/generation/synthetic.py
+generation CSV + ETL: src/churn_retention_ai_agents/data/csv_etl.py
+orchestrateur CLI: src/churn_retention_ai_agents/pipelines/build_dataset.py
+notebook bootstrap: notebooks/00_postgres_bootstrap_churn_retention_ai_agents.ipynb
 notebook ML: notebooks/01_train_churn_catboost.ipynb
-code ML: src/retainflow/modeling/
-logs: logs/retainflow.log
+code ML: src/churn_retention_ai_agents/modeling/
+logs: logs/churn_retention_ai_agents.log
 port local: 55432
-dsn: postgresql://retainflow:retainflow@localhost:55432/retainflow
+dsn: postgresql://churn_retention_ai_agents:churn_retention_ai_agents@localhost:55432/churn_retention_ai_agents
 ```
 
 ## Modele Relationnel
@@ -100,7 +100,7 @@ Les CSV representent une source plus realiste que des tables parfaites: certains
 
 ```sql
 SELECT split_name, count(*) AS rows, avg(churn_label) AS churn_rate
-FROM retainflow.churn_label
+FROM churn_retention_ai_agents.churn_label
 GROUP BY split_name
 ORDER BY split_name;
 ```

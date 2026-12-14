@@ -1,20 +1,20 @@
 import pandas as pd
 import pytest
 
-from retainflow.agents import DataVisualizationAgent, SupervisorAgent
-from retainflow.agents.base import AgentResponse
-from retainflow.agents.llm_reasoning_agent import LLMReasoningResult
-from retainflow.agents.llm_router import LLMRouter
-from retainflow.config import load_churn_model_config
-from retainflow.modeling.churn_service import ChurnModelService
-from retainflow.tools.email_tool import EmailDraftingTool
-from retainflow.tools.sql_tool import SQLTool
-from retainflow.tools.visualization_tool import VisualizationTool
+from churn_retention_ai_agents.agents import DataVisualizationAgent, SupervisorAgent
+from churn_retention_ai_agents.agents.base import AgentResponse
+from churn_retention_ai_agents.agents.llm_reasoning_agent import LLMReasoningResult
+from churn_retention_ai_agents.agents.llm_router import LLMRouter
+from churn_retention_ai_agents.config import load_churn_model_config
+from churn_retention_ai_agents.modeling.churn_service import ChurnModelService
+from churn_retention_ai_agents.tools.email_tool import EmailDraftingTool
+from churn_retention_ai_agents.tools.sql_tool import SQLTool
+from churn_retention_ai_agents.tools.visualization_tool import VisualizationTool
 
 
 class _FakeSQLTool:
     def query(self, sql: str, params=None, limit: int | None = None):
-        from retainflow.tools.sql_tool import SQLQueryResult
+        from churn_retention_ai_agents.tools.sql_tool import SQLQueryResult
 
         frame = pd.DataFrame(
             {
@@ -28,7 +28,7 @@ class _FakeSQLTool:
 
 class _FakeCustomerCountSQLTool:
     def query(self, sql: str, params=None, limit: int | None = None):
-        from retainflow.tools.sql_tool import SQLQueryResult
+        from churn_retention_ai_agents.tools.sql_tool import SQLQueryResult
 
         frame = pd.DataFrame({"total_customers": [10000]})
         return SQLQueryResult(dataframe=frame, sql=sql, row_count=len(frame), truncated=False)
@@ -36,7 +36,7 @@ class _FakeCustomerCountSQLTool:
 
 class _FakeCustomerLookupSQLTool:
     def query(self, sql: str, params=None, limit: int | None = None):
-        from retainflow.tools.sql_tool import SQLQueryResult
+        from churn_retention_ai_agents.tools.sql_tool import SQLQueryResult
 
         assert "dim_customer" in sql
         assert "g.city" in sql
@@ -64,10 +64,10 @@ class _FakeRetentionAgent:
 
 class _FailingRetentionAgent:
     def top_clients(self, limit: int = 5):
-        raise RuntimeError("postgresql://retainflow:secret@localhost/db")
+        raise RuntimeError("postgresql://churn_retention_ai_agents:secret@localhost/db")
 
     def top_recommendations(self, limit: int = 5):
-        raise RuntimeError("postgresql://retainflow:secret@localhost/db")
+        raise RuntimeError("postgresql://churn_retention_ai_agents:secret@localhost/db")
 
 
 class _FakeExplainabilityAgent:
@@ -202,16 +202,16 @@ def test_sql_tool_rejects_mutation_keywords() -> None:
     sql_tool = SQLTool(load_churn_model_config("config/churn_model.yml"))
 
     with pytest.raises(ValueError, match="Unsafe SQL keyword"):
-        sql_tool.validate_read_only("SELECT * FROM retainflow.dim_customer; DROP TABLE x")
+        sql_tool.validate_read_only("SELECT * FROM churn_retention_ai_agents.dim_customer; DROP TABLE x")
 
 
 def test_sql_tool_wraps_query_with_limit() -> None:
     sql_tool = SQLTool(load_churn_model_config("config/churn_model.yml"), default_limit=10)
 
-    wrapped = sql_tool._with_limit("SELECT * FROM retainflow.dim_customer", limit=10)
+    wrapped = sql_tool._with_limit("SELECT * FROM churn_retention_ai_agents.dim_customer", limit=10)
 
     assert "LIMIT 10" in wrapped
-    assert "retainflow_agent_query" in wrapped
+    assert "churn_retention_ai_agents_agent_query" in wrapped
 
 
 def test_sql_tool_rejects_tables_outside_allowlist() -> None:
@@ -224,17 +224,17 @@ def test_sql_tool_rejects_tables_outside_allowlist() -> None:
 @pytest.mark.parametrize(
     "sql",
     [
-        "DROP TABLE retainflow.dim_customer",
-        "DELETE FROM retainflow.dim_customer",
-        "UPDATE retainflow.dim_customer SET first_name = 'x'",
-        "INSERT INTO retainflow.dim_customer(customer_id) VALUES ('x')",
-        "ALTER TABLE retainflow.dim_customer ADD COLUMN x text",
-        "CREATE TABLE retainflow.x(id int)",
-        "TRUNCATE retainflow.dim_customer",
-        "GRANT SELECT ON retainflow.dim_customer TO public",
-        "SELECT * FROM retainflow.dim_customer; SELECT pg_sleep(1)",
+        "DROP TABLE churn_retention_ai_agents.dim_customer",
+        "DELETE FROM churn_retention_ai_agents.dim_customer",
+        "UPDATE churn_retention_ai_agents.dim_customer SET first_name = 'x'",
+        "INSERT INTO churn_retention_ai_agents.dim_customer(customer_id) VALUES ('x')",
+        "ALTER TABLE churn_retention_ai_agents.dim_customer ADD COLUMN x text",
+        "CREATE TABLE churn_retention_ai_agents.x(id int)",
+        "TRUNCATE churn_retention_ai_agents.dim_customer",
+        "GRANT SELECT ON churn_retention_ai_agents.dim_customer TO public",
+        "SELECT * FROM churn_retention_ai_agents.dim_customer; SELECT pg_sleep(1)",
         "SELECT pg_sleep(1)",
-        "SELECT * FROM retainflow.dim_customer /* DROP TABLE retainflow.dim_customer */",
+        "SELECT * FROM churn_retention_ai_agents.dim_customer /* DROP TABLE churn_retention_ai_agents.dim_customer */",
     ],
 )
 def test_sql_tool_rejects_unsafe_queries_before_execution(sql: str) -> None:
@@ -283,7 +283,7 @@ def test_email_tool_requires_verified_recommendation_fields() -> None:
 
 
 def test_sql_agent_rejects_unmapped_questions() -> None:
-    from retainflow.agents.sql_agent import SQLAgent
+    from churn_retention_ai_agents.agents.sql_agent import SQLAgent
 
     sql_agent = SQLAgent(load_churn_model_config("config/churn_model.yml"), sql_tool=_FakeSQLTool())
 
@@ -315,7 +315,7 @@ def test_data_visualization_agent_returns_metadata() -> None:
 
 
 def test_supervisor_routes_visual_question() -> None:
-    from retainflow.agents.sql_agent import SQLAgent
+    from churn_retention_ai_agents.agents.sql_agent import SQLAgent
 
     config = load_churn_model_config("config/churn_model.yml")
     sql_agent = SQLAgent(config, sql_tool=_FakeSQLTool())
@@ -341,7 +341,7 @@ def test_supervisor_routes_visual_question() -> None:
 
 
 def test_supervisor_routes_english_visual_question() -> None:
-    from retainflow.agents.sql_agent import SQLAgent
+    from churn_retention_ai_agents.agents.sql_agent import SQLAgent
 
     config = load_churn_model_config("config/churn_model.yml")
     sql_agent = SQLAgent(config, sql_tool=_FakeSQLTool())
@@ -382,7 +382,7 @@ def test_supervisor_routes_english_kpi_question() -> None:
 
 
 def test_supervisor_routes_customer_data_count_to_sql_agent() -> None:
-    from retainflow.agents.sql_agent import SQLAgent
+    from churn_retention_ai_agents.agents.sql_agent import SQLAgent
 
     config = load_churn_model_config("config/churn_model.yml")
     sql_agent = SQLAgent(config, sql_tool=_FakeCustomerCountSQLTool())
@@ -408,7 +408,7 @@ def test_supervisor_routes_customer_data_count_to_sql_agent() -> None:
 
 
 def test_supervisor_routes_customer_city_lookup_to_data_query() -> None:
-    from retainflow.agents.sql_agent import SQLAgent
+    from churn_retention_ai_agents.agents.sql_agent import SQLAgent
 
     config = load_churn_model_config("config/churn_model.yml")
     sql_agent = SQLAgent(config, sql_tool=_FakeCustomerLookupSQLTool())

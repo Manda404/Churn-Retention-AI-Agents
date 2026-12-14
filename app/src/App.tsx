@@ -17,7 +17,7 @@ import {
   UserRound,
 } from "lucide-react";
 
-import { API_BASE, chat, customerProfile, health, rowsFromResponse, type ActivityItem, type ChatResponse, type RetainFlowRow } from "./api";
+import { API_BASE, chat, customerProfile, health, rowsFromResponse, type ActivityItem, type ChatResponse, type ChurnRetentionAIAgentsRow } from "./api";
 import { Button } from "./components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./components/ui/card";
 import { cn, formatMoney, formatPercent } from "./lib/utils";
@@ -42,7 +42,7 @@ const recentAnalyses = [
   "Explication CUST_000123",
 ];
 
-function numberValue(row: RetainFlowRow | undefined, keys: string[]) {
+function numberValue(row: ChurnRetentionAIAgentsRow | undefined, keys: string[]) {
   if (!row) return null;
   for (const key of keys) {
     const value = Number(row[key]);
@@ -51,7 +51,7 @@ function numberValue(row: RetainFlowRow | undefined, keys: string[]) {
   return null;
 }
 
-function textValue(row: RetainFlowRow | undefined, keys: string[], fallback = "--") {
+function textValue(row: ChurnRetentionAIAgentsRow | undefined, keys: string[], fallback = "--") {
   if (!row) return fallback;
   for (const key of keys) {
     const value = row[key];
@@ -60,7 +60,7 @@ function textValue(row: RetainFlowRow | undefined, keys: string[], fallback = "-
   return fallback;
 }
 
-function rowId(row: RetainFlowRow | undefined) {
+function rowId(row: ChurnRetentionAIAgentsRow | undefined) {
   return textValue(row, ["customer_id", "client_id"]);
 }
 
@@ -72,7 +72,7 @@ function arrayValue(value: unknown): Array<Record<string, unknown>> {
   return Array.isArray(value) ? value.filter((item): item is Record<string, unknown> => Boolean(objectValue(item))) : [];
 }
 
-function riskLevel(row: RetainFlowRow | undefined, payload?: ChatResponse | null) {
+function riskLevel(row: ChurnRetentionAIAgentsRow | undefined, payload?: ChatResponse | null) {
   const metadataLevel = typeof payload?.metadata?.risk_level === "string" ? payload.metadata.risk_level : "";
   return textValue(row, ["risk_level", "churn_risk_band", "priority_tier"], metadataLevel || "UNKNOWN").toUpperCase();
 }
@@ -104,7 +104,7 @@ function answerTitle(payload: ChatResponse | undefined) {
   if (payload.business_type === "data_table" || payload.business_type === "kpi") return "Resultat data";
   if (rowsFromResponse(payload).length) return "Clients prioritaires identifies";
   if (payload.metadata?.strategy_rag) return "Strategie de retention recommandee";
-  return "Analyse RetainFlow";
+  return "Analyse Churn Retention AI Agents";
 }
 
 function enrichPromptWithSelectedCustomer(prompt: string, selectedId: string | null) {
@@ -116,7 +116,7 @@ function enrichPromptWithSelectedCustomer(prompt: string, selectedId: string | n
 
 export default function App() {
   const [apiState, setApiState] = useState<"checking" | "ok" | "offline">("checking");
-  const [customers, setCustomers] = useState<RetainFlowRow[]>([]);
+  const [customers, setCustomers] = useState<ChurnRetentionAIAgentsRow[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [profileResponse, setProfileResponse] = useState<ChatResponse | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -185,7 +185,7 @@ export default function App() {
           role: "assistant",
           text: error instanceof Error ? error.message : "L'analyse n'a pas pu etre realisee.",
           payload: {
-            agent_name: "RetainFlow",
+            agent_name: "Churn Retention AI Agents",
             answer: error instanceof Error ? error.message : "L'analyse n'a pas pu etre realisee.",
             response_type: "text",
             business_type: "text",
@@ -415,7 +415,7 @@ function StructuredAnswer({
   fallback,
 }: {
   payload?: ChatResponse;
-  rows: RetainFlowRow[];
+  rows: ChurnRetentionAIAgentsRow[];
   selectedId: string | null;
   onSelectCustomer: (id: string) => void;
   onPrompt: (prompt: string) => void;
@@ -538,7 +538,7 @@ function DataCountResponse({
   fallback,
 }: {
   payload: ChatResponse;
-  rows: RetainFlowRow[];
+  rows: ChurnRetentionAIAgentsRow[];
   fallback: string;
 }) {
   const total = numberValue(rows[0], ["total_customers", "count", "total"]);
@@ -564,7 +564,7 @@ function GenericTableResponse({
   fallback,
 }: {
   payload: ChatResponse;
-  rows: RetainFlowRow[];
+  rows: ChurnRetentionAIAgentsRow[];
   fallback: string;
 }) {
   const columns = Array.from(new Set(rows.flatMap((row) => Object.keys(row)))).slice(0, 8);
@@ -610,7 +610,7 @@ function CustomerRiskResponse({
   fallback,
 }: {
   payload: ChatResponse;
-  rows: RetainFlowRow[];
+  rows: ChurnRetentionAIAgentsRow[];
   selectedId: string | null;
   onPrompt: (prompt: string) => void;
   fallback: string;
@@ -754,7 +754,7 @@ function StrategyResponse({
   fallback,
 }: {
   payload: ChatResponse;
-  rows: RetainFlowRow[];
+  rows: ChurnRetentionAIAgentsRow[];
   fallback: string;
 }) {
   return (
@@ -795,7 +795,7 @@ function ThinkingBlock() {
       <div className="w-full max-w-[760px] rounded-lg border bg-white p-4 shadow-sm">
         <div className="mb-3 flex items-center gap-2 text-sm font-bold">
           <Loader2 className="h-4 w-4 animate-spin text-primary" />
-          RetainFlow analyse la demande
+          Churn Retention AI Agents analyse la demande
         </div>
         <p className="text-sm text-slate-600">L'activite exacte sera affichee des que le backend retourne sa trace.</p>
       </div>
@@ -829,7 +829,7 @@ function AgentActivityPanel({
   onPrompt,
 }: {
   response: ChatResponse | null;
-  customer: RetainFlowRow | undefined;
+  customer: ChurnRetentionAIAgentsRow | undefined;
   profileError: string | null;
   selectedId: string | null;
   onPrompt: (prompt: string) => void;

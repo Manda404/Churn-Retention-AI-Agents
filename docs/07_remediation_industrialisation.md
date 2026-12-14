@@ -1,4 +1,4 @@
-# RetainFlow Remediation Notes
+# Churn Retention AI Agents Remediation Notes
 
 This note records the production-oriented corrections applied after the technical audit.
 
@@ -15,7 +15,7 @@ This note records the production-oriented corrections applied after the technica
 - Customer360 profile retrieval uses window functions to select latest snapshot, prediction, queue, and recommendation rows deterministically.
 - SQL execution remains read-only, now with table/schema allowlists, one-statement validation, row limits, and a PostgreSQL statement timeout.
 - User-derived SQL values in `SQLAgent` are passed as query parameters.
-- FastAPI CORS is configured by allowlist, public errors are sanitized, and `/sql/query` is disabled unless `RETAINFLOW_ENABLE_SQL_ENDPOINT=true`.
+- FastAPI CORS is configured by allowlist, public errors are sanitized, and `/sql/query` is disabled unless `CHURN_RETENTION_AI_AGENTS_ENABLE_SQL_ENDPOINT=true`.
 - Email drafting refuses incomplete or rejected recommendations instead of filling missing business facts with defaults.
 
 ## ML, SHAP, And RAG
@@ -29,5 +29,5 @@ This note records the production-oriented corrections applied after the technica
 
 - Persist CatBoost model and fitted preprocessing artifacts from training, then enable true live scoring in `ChurnModelService`.
 - Persist or compute local SHAP values per customer/model/observation/scoring run.
-- Move business tool execution fully inside native CrewAI tool calls if strict CrewAI-only execution is required. Today CrewAI owns the control plane; RetainFlow deterministic tools own data, ML, SHAP, RAG, recommendation, and email execution.
+- Move business tool execution fully inside native CrewAI tool calls if strict CrewAI-only execution is required. Today CrewAI owns the control plane; Churn Retention AI Agents deterministic tools own data, ML, SHAP, RAG, recommendation, and email execution.
 - Add authentication and authorization before enabling `/sql/query` outside local trusted development.

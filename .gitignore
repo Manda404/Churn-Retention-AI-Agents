@@ -14,7 +14,7 @@ __pycache__/
 logs/*.log
 logs/*.csv
 mlruns/
-data/raw/retainflow_csv*/
+data/raw/churn_retention_ai_agents_csv*/
 data/generated/
 data/interim/*
 data/processed/*
@@ -34,7 +34,7 @@ reports/drift/*
 .matplotlib-cache
 .env-olds
 .run/
-.retainflow_runtime/
+.churn_retention_ai_agents_runtime/
 app/node_modules/
 app/dist/
 app/*.tsbuildinfo

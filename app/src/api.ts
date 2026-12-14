@@ -1,4 +1,4 @@
-export type RetainFlowRow = Record<string, string | number | boolean | null | undefined>;
+export type ChurnRetentionAIAgentsRow = Record<string, string | number | boolean | null | undefined>;
 
 export type BusinessType =
   | "kpi"
@@ -35,12 +35,12 @@ export type ChatResponse = {
   answer: string;
   response_type: "text" | "table" | "plotly" | "email_draft" | "records";
   business_type: BusinessType;
-  data: RetainFlowRow[] | RetainFlowRow | null;
+  data: ChurnRetentionAIAgentsRow[] | ChurnRetentionAIAgentsRow | null;
   figure: Record<string, unknown> | null;
   metadata: Record<string, unknown> & { activity?: ActivityItem[] };
 };
 
-const API_BASE = import.meta.env.VITE_RETAINFLOW_API_BASE_URL || "http://127.0.0.1:8000";
+const API_BASE = import.meta.env.VITE_CHURN_RETENTION_AI_AGENTS_API_BASE_URL || "http://127.0.0.1:8000";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
@@ -48,7 +48,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   });
   const payload = await response.json();
-  if (!response.ok) throw new Error(payload.detail || "RetainFlow API request failed");
+  if (!response.ok) throw new Error(payload.detail || "Churn Retention AI Agents API request failed");
   return payload;
 }
 
@@ -67,7 +67,7 @@ export function customerProfile(customerId: string) {
   return request<ChatResponse>(`/customers/${encodeURIComponent(customerId)}/profile`);
 }
 
-export function rowsFromResponse(payload: ChatResponse | null): RetainFlowRow[] {
+export function rowsFromResponse(payload: ChatResponse | null): ChurnRetentionAIAgentsRow[] {
   if (!payload?.data) return [];
   return Array.isArray(payload.data) ? payload.data : [payload.data];
 }

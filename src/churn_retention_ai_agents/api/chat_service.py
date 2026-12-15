@@ -55,6 +55,7 @@ class AgentAPIService:
             Supervisor(
                 client,
                 build_specialists(toolbox or Toolbox.from_config(config)),
+                timeout_s=float(os.getenv("CHAT_TIMEOUT_S", "45")),
                 agent_timeout_s=float(os.getenv("AGENT_TIMEOUT_S", "15")),
                 agent_retries=int(os.getenv("AGENT_RETRIES", "1")),
                 retry_delay_s=float(os.getenv("AGENT_RETRY_DELAY_S", "1")),

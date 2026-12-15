@@ -93,7 +93,11 @@ class SQLTool:
 
         logger.info("SQLTool executing read-only query with limit=%s", limit or self.default_limit)
         with self.engine.begin() as conn:
-            conn.execute(text("SET LOCAL statement_timeout = :timeout_ms"), {"timeout_ms": self.statement_timeout_ms})
+            # SET LOCAL cannot take a bind parameter under psycopg 3; set_config(..., true) is the bindable equivalent.
+            conn.execute(
+                text("SELECT set_config('statement_timeout', :timeout_ms, true)"),
+                {"timeout_ms": str(self.statement_timeout_ms)},
+            )
             frame = pd.read_sql_query(text(executed_sql), conn, params=params or {})
         return SQLQueryResult(
             dataframe=frame,

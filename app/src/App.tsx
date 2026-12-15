@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObjec
 import { MotionConfig } from "framer-motion";
 
 import { cancelRequest, chatStream, ready } from "@/api";
+import { ChatList, ChatMenu } from "@/components/ChatHistory";
 import { Conversation, type Turn } from "@/components/Conversation";
 import { Workshop, type Focus, type Layout } from "@/components/Workshop";
 import { Button } from "@/components/ui/button";
 import { VoiceButton } from "@/components/VoiceButton";
 import { NODES, SPECIALISTS, SUP } from "@/lib/agents";
+import { CHATS_KEY, isEnd, restore, store, type Chat } from "@/lib/chats";
 import { playDemo, scenarioEvents, SCENARIOS, TOP_QUESTION, topTenEvents, type Scenario } from "@/lib/demo";
 import type { StreamEvent } from "@/lib/run";
 import { cn } from "@/lib/utils";
@@ -34,6 +36,7 @@ function demoScenario(): Scenario | null {
 }
 
 const LAYOUT_KEY = "workshop-layout";
+const newChatId = () => `chat-${Date.now()}`;
 
 function useWide() {
   const query = "(min-width: 1024px)";
@@ -47,21 +50,30 @@ function useWide() {
   return wide;
 }
 
-const isEnd = (event: StreamEvent) => event.type === "answer" || event.type === "cancelled" || (event.type === "error" && !event.from);
 const errorMessage = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
 
 export default function App() {
   const [demo] = useState(demoScenario);
   const [status, setStatus] = useState<Status>(demo ? "demo" : "loading");
-  const [turns, setTurns] = useState<Turn[]>(() => (demo ? [{ id: 1, question: TOP_QUESTION, events: topTenEvents(), startedAt: 0 }] : []));
+  const [chats, setChats] = useState<Chat[]>(() =>
+    demo
+      ? [{ id: "demo", conversationId: null, updatedAt: Date.now(), turns: [{ id: 1, question: TOP_QUESTION, events: topTenEvents(), startedAt: 0 }] }]
+      : restore(localStorage.getItem(CHATS_KEY)),
+  );
+  const [currentId, setCurrentId] = useState(() => (demo ? "demo" : newChatId()));
+  const current = useRef(currentId);
+  current.current = currentId;
+  const chatsNow = useRef(chats);
+  chatsNow.current = chats;
+  const turns = chats.find((chat) => chat.id === currentId)?.turns ?? [];
+  const recent = [...chats].sort((a, b) => b.updatedAt - a.updatedAt);
   const [busy, setBusy] = useState(false);
   const [input, setInput] = useState("");
   const [openId, setOpenId] = useState<number | null>(null);
   const [focus, setFocus] = useState<Focus>({ agent: null });
   const [layout, setLayout] = useState<Layout>(() => (localStorage.getItem(LAYOUT_KEY) === "modal" ? "modal" : "panel"));
   const wide = useWide();
-  const conversationId = useRef<string | null>(null);
   const running = useRef<Running | null>(null);
   const field = useRef<HTMLInputElement>(null);
 
@@ -78,6 +90,13 @@ export default function App() {
 
   useEffect(() => () => running.current?.controller.abort(), []);
 
+  // Saved once the stream pauses, not on every token.
+  useEffect(() => {
+    if (demo) return;
+    const timer = setTimeout(() => localStorage.setItem(CHATS_KEY, store(chats)), 500);
+    return () => clearTimeout(timer);
+  }, [chats, demo]);
+
   const ask = useCallback(
     (question: string) => {
       const text = question.trim();
@@ -86,13 +105,20 @@ export default function App() {
       const startedAt = performance.now();
       const controller = new AbortController();
       const now = () => Math.round((performance.now() - startedAt) / 10) / 100;
-      const push = (event: StreamEvent) => setTurns((all) => all.map((turn) => (turn.id === id ? { ...turn, events: [...turn.events, event] } : turn)));
+      const chatId = current.current;
+      const update = (change: (chat: Chat) => Chat) =>
+        setChats((all) =>
+          all.some((chat) => chat.id === chatId)
+            ? all.map((chat) => (chat.id === chatId ? change(chat) : chat))
+            : [change({ id: chatId, turns: [], conversationId: null, updatedAt: Date.now() }), ...all],
+        );
+      const onTurn = (change: (turn: Turn) => Turn) => update((chat) => ({ ...chat, turns: chat.turns.map((turn) => (turn.id === id ? change(turn) : turn)) }));
+      const push = (event: StreamEvent) => onTurn((turn) => ({ ...turn, events: [...turn.events, event] }));
       // When the stream ends without saying how (network cut, abort), the turn still gets an ending.
-      const end = (event: StreamEvent) =>
-        setTurns((all) => all.map((turn) => (turn.id !== id || turn.events.some(isEnd) ? turn : { ...turn, events: [...turn.events, event] })));
+      const end = (event: StreamEvent) => onTurn((turn) => (turn.events.some(isEnd) ? turn : { ...turn, events: [...turn.events, event] }));
 
       running.current = { turnId: id, controller, requestId: null };
-      setTurns((all) => [...all, { id, question: text, events: [], startedAt }]);
+      update((chat) => ({ ...chat, updatedAt: Date.now(), turns: [...chat.turns, { id, question: text, events: [], startedAt }] }));
       setBusy(true);
       setOpenId((open) => (open === null ? null : id));
 
@@ -100,10 +126,11 @@ export default function App() {
         ? playDemo(scenarioEvents(demo), push, controller.signal)
         : chatStream(
             text,
-            conversationId.current,
+            chatsNow.current.find((chat) => chat.id === chatId)?.conversationId ?? null,
             (event) => {
               if (running.current && !running.current.requestId) running.current.requestId = event.request_id ?? null;
-              if (event.type === "answer" && event.conversation_id) conversationId.current = event.conversation_id;
+              const conversationId = event.type === "answer" ? event.conversation_id : undefined;
+              if (conversationId) update((chat) => ({ ...chat, conversationId }));
               push(event);
             },
             controller.signal,
@@ -149,6 +176,16 @@ export default function App() {
   const openTurn = turns.find((turn) => turn.id === openId) ?? null;
   const docked = !!openTurn && layout === "panel" && wide;
 
+  const newChat = useCallback(() => {
+    setCurrentId(newChatId());
+    setOpenId(null);
+    setInput("");
+  }, []);
+  const pickChat = useCallback((id: string) => {
+    setCurrentId(id);
+    setOpenId(null);
+  }, []);
+
   const edit = useCallback((question: string) => {
     setInput(question);
     field.current?.focus();
@@ -183,7 +220,13 @@ export default function App() {
           <p className="col-span-2 text-center font-serif text-2xl font-semibold tracking-[-0.01em] sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:text-[28px]">
             Churn Retention <span className="font-normal italic">AI Agents</span>
           </p>
-          <p className="text-[15px] text-muted first-letter:uppercase sm:col-start-1 sm:row-start-1">{today}</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-start-1 sm:row-start-1">
+            {chats.length > 0 || turns.length > 0 ? (
+              <ChatMenu chats={recent} currentId={currentId} locked={busy} canStart={turns.length > 0} onNew={newChat} onPick={pickChat} />
+            ) : (
+              <p className="text-[15px] text-muted first-letter:uppercase">{today}</p>
+            )}
+          </div>
           <StatusLine status={status} scenario={demo} />
         </header>
 
@@ -194,7 +237,7 @@ export default function App() {
         )}
 
         {!turns.length ? (
-          <Landing composer={composer} onAsk={ask} disabled={busy} />
+          <Landing composer={composer} onAsk={ask} disabled={busy} chats={recent} currentId={currentId} onPick={pickChat} />
         ) : (
           <main className={cn("flex flex-1 flex-col transition-[padding] duration-200", docked && "pr-[640px]")}>
             <div className="flex-1 px-4 pb-6 pt-7 sm:px-6">
@@ -239,7 +282,16 @@ function StatusLine({ status, scenario }: { status: Status; scenario: Scenario |
   );
 }
 
-function Landing({ composer, onAsk, disabled }: { composer: JSX.Element; onAsk: (text: string) => void; disabled: boolean }) {
+type LandingProps = {
+  composer: JSX.Element;
+  onAsk: (text: string) => void;
+  disabled: boolean;
+  chats: Chat[];
+  currentId: string;
+  onPick: (id: string) => void;
+};
+
+function Landing({ composer, onAsk, disabled, chats, currentId, onPick }: LandingProps) {
   return (
     <main className="flex flex-1 flex-col items-center px-5 pb-16 pt-[10vh]">
       <div className="flex w-full max-w-[720px] flex-col gap-7">
@@ -263,6 +315,14 @@ function Landing({ composer, onAsk, disabled }: { composer: JSX.Element; onAsk: 
             </button>
           ))}
         </div>
+        {chats.length > 0 && (
+          <section aria-labelledby="recent" className="mt-2 border-t border-line pt-6">
+            <h2 id="recent" className="mb-2 text-sm font-semibold text-[#4A453E]">
+              Reprendre une conversation
+            </h2>
+            <ChatList chats={chats.slice(0, 5)} currentId={currentId} locked={disabled} onPick={onPick} />
+          </section>
+        )}
         <section aria-labelledby="team" className="mt-6 border-t border-line pt-6">
           <h2 id="team" className="text-sm font-semibold text-[#4A453E]">
             L'équipe, sur Claude Haiku

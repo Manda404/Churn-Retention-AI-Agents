@@ -208,4 +208,4 @@ Résultats actuels : routage 100 %, F1 de sélection d'agents 0,87, tools 100 %,
 | `docs/02_etat_de_l_art_churn_retention_ai_agents.md` | ❌ obsolète : annonce comme « prochaine étape » la migration du modèle vers PostgreSQL, déjà faite. Ce dossier le remplace |
 | `docs/project_structure.md` | 🟡 présente `modeling/` comme une couche de compatibilité, alors que `churn_service.py` y est actif |
 | `docs/05_analyse_integration_axa_chat_app.md` | 🟡 contient des chemins absolus de la machine locale et un nom de marque tiers ; à revoir avant publication |
-| `note/` | 🟡 notes de travail (choix du nom), à sortir du dépôt ou à archiver |
+| `docs/note/` | 🟡 notes de travail (choix du nom), à sortir du dépôt ou à archiver |

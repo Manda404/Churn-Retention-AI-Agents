@@ -12,7 +12,7 @@ Objectif : n'importe qui clone le dépôt, lance trois commandes, et tout passe.
 | `make app` → `cd app && npm run dev` ; aligner le port dans le README | C4, M3 |
 | Ajouter une CI minimale : `ruff` + `pytest` sans PostgreSQL + `npm run build` | I6 |
 | Brancher la section « Churn Model » de l'évaluation sur les vraies prédictions CatBoost | C2 |
-| Supprimer `sample-data.ts`, archiver `docs/02_…` et `note/` | M1, M4 |
+| Supprimer `sample-data.ts`, archiver `docs/02_…` et `docs/note/` | M1, M4 |
 
 ## Palier 2 — MVP crédible (1 à 2 semaines)
 

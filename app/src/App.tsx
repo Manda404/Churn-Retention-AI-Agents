@@ -3,6 +3,7 @@ import { MotionConfig } from "framer-motion";
 
 import { cancelRequest, chatStream, ready } from "@/api";
 import { Conversation, type Turn } from "@/components/Conversation";
+import { Workshop, type Focus, type Layout } from "@/components/Workshop";
 import { Button } from "@/components/ui/button";
 import { VoiceButton } from "@/components/VoiceButton";
 import { NODES, SPECIALISTS, SUP } from "@/lib/agents";
@@ -32,6 +33,20 @@ function demoScenario(): Scenario | null {
   return asked in SCENARIOS ? (asked as Scenario) : "normal";
 }
 
+const LAYOUT_KEY = "workshop-layout";
+
+function useWide() {
+  const query = "(min-width: 1024px)";
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setWide(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return wide;
+}
+
 const isEnd = (event: StreamEvent) => event.type === "answer" || event.type === "cancelled" || (event.type === "error" && !event.from);
 const errorMessage = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
@@ -43,6 +58,9 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [input, setInput] = useState("");
   const [openId, setOpenId] = useState<number | null>(null);
+  const [focus, setFocus] = useState<Focus>({ agent: null });
+  const [layout, setLayout] = useState<Layout>(() => (localStorage.getItem(LAYOUT_KEY) === "modal" ? "modal" : "panel"));
+  const wide = useWide();
   const conversationId = useRef<string | null>(null);
   const running = useRef<Running | null>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -119,6 +137,18 @@ export default function App() {
     setTimeout(() => current.controller.abort(), 3000);
   }, []);
 
+  const open = useCallback((turnId: number, target?: Focus) => {
+    setOpenId(turnId);
+    setFocus(target ?? { agent: null });
+  }, []);
+  const closeWorkshop = useCallback(() => setOpenId(null), []);
+  const chooseLayout = useCallback((next: Layout) => {
+    setLayout(next);
+    localStorage.setItem(LAYOUT_KEY, next);
+  }, []);
+  const openTurn = turns.find((turn) => turn.id === openId) ?? null;
+  const docked = !!openTurn && layout === "panel" && wide;
+
   const edit = useCallback((question: string) => {
     setInput(question);
     field.current?.focus();
@@ -166,16 +196,27 @@ export default function App() {
         {!turns.length ? (
           <Landing composer={composer} onAsk={ask} disabled={busy} />
         ) : (
-          <main className="flex flex-1 flex-col">
+          <main className={cn("flex flex-1 flex-col transition-[padding] duration-200", docked && "pr-[640px]")}>
             <div className="flex-1 px-4 pb-6 pt-7 sm:px-6">
               <div className="mx-auto w-full max-w-[820px]">
-                <Conversation turns={turns} openId={openId} onAsk={ask} onStop={stop} onEdit={edit} onOpen={(id) => setOpenId(id)} />
+                <Conversation turns={turns} openId={openId} onAsk={ask} onStop={stop} onEdit={edit} onOpen={open} />
               </div>
             </div>
             <div className="sticky bottom-0 border-t border-line bg-surface px-4 py-3 sm:px-6">
               <div className="mx-auto max-w-[820px]">{composer}</div>
             </div>
           </main>
+        )}
+        {openTurn && (
+          <Workshop
+            turn={openTurn}
+            layout={layout}
+            canDock={wide}
+            onLayout={chooseLayout}
+            onClose={closeWorkshop}
+            focus={focus}
+            onFocus={setFocus}
+          />
         )}
       </div>
     </MotionConfig>

@@ -39,6 +39,7 @@ function demoScenario(): Scenario | null {
 
 const LAYOUT_KEY = "workshop-layout";
 const DRAFT_KEY = "draft";
+const CURRENT_KEY = "current-chat";
 const newChatId = () => `chat-${Date.now()}`;
 
 function useWide() {
@@ -64,8 +65,15 @@ export default function App() {
       ? [{ id: "demo", conversationId: null, updatedAt: Date.now(), turns: [{ id: 1, question: TOP_QUESTION, events: topTenEvents(), startedAt: 0 }] }]
       : restore(localStorage.getItem(CHATS_KEY)),
   );
-  // A reload reopens the conversation the advisor was in (the most recent one), not a blank one.
-  const [currentId, setCurrentId] = useState(() => (demo ? "demo" : ([...chats].sort((a, b) => b.updatedAt - a.updatedAt)[0]?.id ?? newChatId())));
+  // A reload goes back where the advisor was: the conversation they had open, or the home page if it was a new one.
+  const [currentId, setCurrentId] = useState(() => {
+    if (demo) return "demo";
+    const saved = localStorage.getItem(CURRENT_KEY);
+    return chats.some((chat) => chat.id === saved) ? saved! : newChatId();
+  });
+  useEffect(() => {
+    if (!demo) localStorage.setItem(CURRENT_KEY, currentId);
+  }, [currentId, demo]);
   const current = useRef(currentId);
   current.current = currentId;
   const chatsNow = useRef(chats);

@@ -7,13 +7,14 @@ N_CUSTOMERS ?= 10000
 API_HOST ?= 127.0.0.1
 API_PORT ?= 8000
 APP_HOST ?= 127.0.0.1
-APP_PORT ?= 5500
+APP_PORT ?= 5173
 MLFLOW_HOST ?= 127.0.0.1
 MLFLOW_PORT ?= 5050
 # Project-local MLflow store, never shared with other projects.
 MLFLOW_DIR := $(CURDIR)/mlruns
 
 PYTHON := .venv/bin/python
+VITE := app/node_modules/.bin/vite
 POETRY := poetry
 LOG_DIR := logs
 PID_DIR := .run
@@ -48,7 +49,7 @@ help:
 	@echo ""
 	@echo "Run"
 	@echo "  make api               Lancer l'API FastAPI en arriere-plan"
-	@echo "  make app               Lancer l'interface web en arriere-plan"
+	@echo "  make app               Lancer l'interface web (rechargement automatique a chaque modif)"
 	@echo "  make mlflow            Lancer MLflow UI en arriere-plan"
 	@echo "  make start             Demarrer PostgreSQL + API + interface web"
 	@echo "  make stop              Arreter API + interface + MLflow + PostgreSQL"
@@ -102,6 +103,7 @@ api:
 	else \
 		echo "Lancement API: http://$(API_HOST):$(API_PORT)"; \
 		CHURN_RETENTION_AI_AGENTS_API_HOST=$(API_HOST) CHURN_RETENTION_AI_AGENTS_API_PORT=$(API_PORT) \
+		CHURN_RETENTION_AI_AGENTS_CORS_ORIGINS=http://$(APP_HOST):$(APP_PORT),http://localhost:$(APP_PORT) \
 			$(POETRY) run churn-retention-ai-agents-api > "$(API_LOG)" 2>&1 & \
 		echo $$! > "$(API_PID)"; \
 		sleep 2; \
@@ -123,13 +125,19 @@ api-stop:
 
 app:
 	@mkdir -p $(LOG_DIR) $(PID_DIR)
+	@if [ ! -x "$(VITE)" ]; then echo "Installation des dependances frontend..."; npm --prefix app install --no-audit --no-fund; fi
 	@if [ -f "$(APP_PID)" ] && kill -0 "$$(cat $(APP_PID))" 2>/dev/null; then \
 		echo "Interface deja lancee: http://$(APP_HOST):$(APP_PORT)"; \
+	elif lsof -nP -iTCP:$(APP_PORT) -sTCP:LISTEN >/dev/null 2>&1; then \
+		echo "Le port $(APP_PORT) est deja pris par le processus $$(lsof -tiTCP:$(APP_PORT) -sTCP:LISTEN | head -1)."; \
+		echo "Arretez-le (kill <pid>) puis relancez make app."; \
+		exit 1; \
 	else \
-		echo "Lancement interface: http://$(APP_HOST):$(APP_PORT)"; \
-		$(PYTHON) -m http.server $(APP_PORT) --bind $(APP_HOST) --directory app > "$(APP_LOG)" 2>&1 & \
+		echo "Lancement interface: http://$(APP_HOST):$(APP_PORT) (rechargement automatique)"; \
+		(cd app && VITE_CHURN_RETENTION_AI_AGENTS_API_BASE_URL=http://$(API_HOST):$(API_PORT) \
+			exec ./node_modules/.bin/vite --host $(APP_HOST) --port $(APP_PORT) --strictPort) > "$(APP_LOG)" 2>&1 & \
 		echo $$! > "$(APP_PID)"; \
-		sleep 1; \
+		sleep 2; \
 		echo "Logs: $(APP_LOG)"; \
 	fi
 

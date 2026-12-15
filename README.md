@@ -307,50 +307,30 @@ Services optionnels prévus dans `.env.example` :
 
 ## Lancer Le Projet
 
-Installer les dépendances :
+Installer les dépendances (une seule fois) :
 
 ```bash
 poetry install
 ```
 
-Installer les dépendances frontend :
+Tout démarrer (PostgreSQL, API, interface) :
 
 ```bash
-cd app
-npm install
-cd ..
+make start
 ```
 
-Démarrer PostgreSQL :
+Ouvrir ensuite http://127.0.0.1:5173. L'interface se recharge toute seule dès qu'un fichier de `app/` est modifié ; ses dépendances npm s'installent automatiquement au premier lancement.
+
+Autres commandes :
 
 ```bash
-docker compose up -d postgres
+make status        # voir ce qui tourne
+make stop          # tout arrêter
+make app-stop app  # relancer seulement l'interface
+make api-stop api  # relancer seulement l'API (après une modification du backend)
 ```
 
-Lancer l'API :
-
-```bash
-poetry run churn-retention-ai-agents-api
-```
-
-Dans un deuxième terminal, lancer l'interface :
-
-```bash
-cd app
-npm run dev
-```
-
-Ouvrir ensuite :
-
-```text
-http://127.0.0.1:5173
-```
-
-L'interface appelle par défaut l'API sur `http://127.0.0.1:8000`. Pour changer cette URL :
-
-```bash
-VITE_CHURN_RETENTION_AI_AGENTS_API_BASE_URL=http://127.0.0.1:8000 npm run dev
-```
+Les journaux sont dans `logs/api.log` et `logs/app.log`. Si le port 5173 est déjà pris, `make app` indique quel processus l'occupe. Les ports se changent avec `make start APP_PORT=5174 API_PORT=8001`.
 
 ## Commandes Utiles
 

@@ -109,3 +109,19 @@ class KPITool:
             """,
             limit=limit,
         )
+
+    def churn_by_segment(self) -> SQLQueryResult:
+        """Return churn risk and annual value at risk by customer segment."""
+        return self.sql_tool.query(
+            f"""
+            SELECT
+              customer_segment,
+              count(*) AS clients,
+              round(avg(churn_probability)::numeric, 4) AS avg_churn_probability,
+              round(sum(churn_probability * estimated_annual_value)::numeric, 2) AS value_at_risk
+            FROM {self.config.retention_queue_fqn}
+            WHERE observation_date = (SELECT max(observation_date) FROM {self.config.retention_queue_fqn})
+            GROUP BY customer_segment
+            ORDER BY value_at_risk DESC
+            """
+        )

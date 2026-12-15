@@ -69,3 +69,16 @@ def test_loop_reports_llm_error() -> None:
 
 def test_make_client_none_without_key() -> None:
     assert make_client() is None
+
+
+def test_each_call_is_capped_by_the_time_left() -> None:
+    client = FakeClient([reply(text("ok"))])
+    _loop(client, [], deadline=45.0, clock=lambda: 40.0)
+    assert client.calls[0]["timeout"] == 5.0
+
+
+def test_loop_stops_when_cancelled() -> None:
+    client = FakeClient([])
+    result = _loop(client, [], cancelled=lambda: True)
+    assert result.stopped == "cancelled"
+    assert client.calls == []

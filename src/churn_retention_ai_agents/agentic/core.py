@@ -66,7 +66,7 @@ class Tool:
 class LoopResult:
     text: str
     outputs: list[tuple[str, ToolOutput]]
-    stopped: Literal["done", "max_turns", "deadline", "llm_error"]
+    stopped: Literal["done", "max_turns", "deadline", "llm_error", "cancelled"]
 
 
 def make_client() -> anthropic.Anthropic | None:
@@ -88,6 +88,7 @@ def run_tool_loop(
     deadline: float,
     emit: Emit | None,
     clock: Callable[[], float] = time.monotonic,
+    cancelled: Callable[[], bool] = lambda: False,
 ) -> LoopResult:
     """Let Claude call `tools` for up to `max_turns` turns, emitting thought/tool events as it goes."""
     by_name = {tool.name: tool for tool in tools}
@@ -95,6 +96,8 @@ def run_tool_loop(
     outputs: list[tuple[str, ToolOutput]] = []
     turns = 0
     while True:
+        if cancelled():
+            return LoopResult("", outputs, "cancelled")
         if clock() >= deadline:
             return LoopResult("", outputs, "deadline")
         request: dict[str, Any] = {
@@ -112,7 +115,8 @@ def run_tool_loop(
         if exhausted and tool_specs:
             request["tool_choice"] = {"type": "none"}
         try:
-            response = client.messages.create(**request)
+            # A call never runs past the question's deadline (the client's own timeout is longer).
+            response = client.messages.create(**request, timeout=max(1.0, deadline - clock()))
         except Exception as exc:  # anthropic.APIError, timeouts, network: the caller decides what to say
             logger.warning("Claude call failed for %s: %s", agent, exc)
             return LoopResult("", outputs, "llm_error")

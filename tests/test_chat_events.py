@@ -87,3 +87,28 @@ def test_claude_down_gives_french_error_event() -> None:
 def test_blank_message_is_rejected(message: str) -> None:
     response = _client(_service(None)).post("/chat/stream", json={"message": message})
     assert response.status_code == 422
+
+
+def test_closing_the_stream_cancels_the_turn() -> None:
+    import threading
+    import time
+
+    release = threading.Event()
+    fake = FakeClient(TOP_THREE)
+    create = fake._create
+
+    def slow_create(**kwargs):
+        release.wait(2)
+        return create(**kwargs)
+
+    fake.messages.create = slow_create
+    service = AgentAPIService(CONFIG, client=fake, toolbox=make_toolbox())
+    stream = service.chat_stream("Les 3 clients les plus à risque")
+    assert '"type": "call"' in next(stream)
+    stream.close()  # the browser went away ("Arrêter")
+    release.set()
+    time.sleep(0.3)
+
+    assert len(fake.calls) == 1
+    conversation = next(iter(service.conversations._conversations.values()))
+    assert conversation.history == []

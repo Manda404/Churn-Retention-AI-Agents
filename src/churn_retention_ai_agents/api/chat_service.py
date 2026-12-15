@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import queue
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import asdict, is_dataclass
 from typing import Any, cast
 
@@ -63,10 +63,12 @@ class AgentAPIService:
     def chat_stream(self, message: str, conversation_id: str | None = None) -> Iterator[str]:
         """Yield the agents' live events as SSE lines, then the answer (or one error event)."""
         events: queue.Queue[dict[str, Any] | None] = queue.Queue()
+        stopped = threading.Event()
 
         def run() -> None:
             try:
-                events.put({"type": "answer", "payload": self._answer(message, conversation_id, emit=events.put)})
+                payload = self._answer(message, conversation_id, emit=events.put, cancelled=stopped.is_set)
+                events.put({"type": "answer", "payload": payload})
             except NoClaudeKey:
                 events.put({"type": "error", "message": NO_KEY_MESSAGE})
             except ClaudeUnavailable:
@@ -79,13 +81,20 @@ class AgentAPIService:
 
         # The supervisor is synchronous: it runs in its own thread and the queue hands events to the response.
         threading.Thread(target=run, daemon=True).start()
-        while (event := events.get()) is not None:
-            yield f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
+        try:
+            while (event := events.get()) is not None:
+                yield f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
+        finally:
+            # The browser closed the stream ("Arrêter"): the agents stop at their next step.
+            stopped.set()
 
-    def _answer(self, message: str, conversation_id: str | None, emit: Any) -> dict[str, Any]:
+    def _answer(
+        self, message: str, conversation_id: str | None, emit: Any, cancelled: Callable[[], bool] = lambda: False
+    ) -> dict[str, Any]:
         if self.supervisor is None:
             raise NoClaudeKey(NO_KEY_MESSAGE)
-        result = self.supervisor.answer(self.conversations.get(conversation_id), message, emit=emit)
+        conversation = self.conversations.get(conversation_id)
+        result = self.supervisor.answer(conversation, message, emit=emit, cancelled=cancelled)
         payload = AgentAnswer(
             conversation_id=result.conversation_id,
             answer=result.answer,

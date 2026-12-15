@@ -128,6 +128,7 @@ def run_specialist(
     emit: Emit | None,
     max_turns: int = 4,
     clock: Callable[[], float] = time.monotonic,
+    cancelled: Callable[[], bool] = lambda: False,
 ) -> SpecialistResult:
     """Let one specialist work on the supervisor's instruction with its own tools."""
     content = f"Consigne du superviseur : {instruction}"
@@ -143,6 +144,7 @@ def run_specialist(
         deadline=deadline,
         emit=emit,
         clock=clock,
+        cancelled=cancelled,
     )
     facts = [{"tool": name, "summary": output.summary} for name, output in loop.outputs]
     attachments = [output.attachment for _, output in loop.outputs if output.attachment is not None]

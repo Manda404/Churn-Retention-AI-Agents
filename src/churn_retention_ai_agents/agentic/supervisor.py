@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import time
 from collections.abc import Callable
@@ -75,9 +76,25 @@ class Supervisor:
         self.timeout_s = timeout_s
         self.clock = clock
 
-    def answer(self, conversation: Conversation, message: str, emit: Emit | None = None) -> TurnResult:
-        """Run one turn of the conversation."""
-        turn = _Turn(self, conversation, emit, deadline=self.clock() + self.timeout_s)
+    def answer(
+        self,
+        conversation: Conversation,
+        message: str,
+        emit: Emit | None = None,
+        cancelled: Callable[[], bool] = lambda: False,
+    ) -> TurnResult:
+        """Run one turn of the conversation; a cancelled turn leaves history and state as they were."""
+        with conversation.lock:
+            saved_state = copy.deepcopy(conversation.state)
+            result = self._answer(conversation, message, emit, cancelled)
+            if cancelled():
+                conversation.state = saved_state
+            else:
+                conversation.remember(message, result.answer)
+            return result
+
+    def _answer(self, conversation: Conversation, message: str, emit: Emit | None, cancelled: Callable[[], bool]) -> TurnResult:
+        turn = _Turn(self, conversation, emit, deadline=self.clock() + self.timeout_s, cancelled=cancelled)
         if emit:
             emit({"type": "call", "from": "user", "to": NODE, "message": message, "ts": _ts()})
         start = time.perf_counter()
@@ -93,6 +110,7 @@ class Supervisor:
             deadline=turn.deadline,
             emit=emit,
             clock=self.clock,
+            cancelled=cancelled,
         )
         if loop.stopped == "llm_error" and not turn.answered:
             _finish(emit, "échec", start)
@@ -104,7 +122,6 @@ class Supervisor:
             findings = "; ".join(result.summary for result in turn.results) or "rien pour l'instant"
             answer = PARTIAL_PREFIX + findings + "."
         answer = answer or "Je n'ai pas de réponse à donner."
-        conversation.remember(message, answer)
         _finish(emit, answer[:120], start)
         return TurnResult(
             conversation_id=conversation.id,
@@ -120,8 +137,11 @@ class Supervisor:
 class _Turn:
     """What one question accumulates: delegations, attachments, the resolution line."""
 
-    def __init__(self, supervisor: Supervisor, conversation: Conversation, emit: Emit | None, deadline: float) -> None:
+    def __init__(
+        self, supervisor: Supervisor, conversation: Conversation, emit: Emit | None, deadline: float, cancelled: Callable[[], bool]
+    ) -> None:
         self.supervisor = supervisor
+        self.cancelled = cancelled
         self.conversation = conversation
         self.emit = emit
         self.deadline = deadline
@@ -210,6 +230,7 @@ class _Turn:
                 emit=self.emit,
                 max_turns=self.supervisor.specialist_turns,
                 clock=self.supervisor.clock,
+                cancelled=self.cancelled,
             )
             reply["message"] = result.summary
         self.results.append(result)

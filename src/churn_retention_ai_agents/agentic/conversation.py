@@ -24,6 +24,8 @@ class Conversation:
     id: str
     history: list[dict[str, str]] = field(default_factory=list)
     state: ConversationState = field(default_factory=ConversationState)
+    # One turn at a time: a stopped turn ends (at its next step) before the next question starts.
+    lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
 
     def remember(self, question: str, answer: str) -> None:
         self.history += [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]

@@ -180,3 +180,14 @@ def test_history_is_sent_on_next_turn() -> None:
     messages = client.calls[-1]["messages"]
     assert messages[0] == {"role": "user", "content": "Les 10 clients les plus à risque"}
     assert messages[1] == {"role": "assistant", "content": "Voici les 10 clients les plus à risque de départ."}
+
+
+def test_cancelled_turn_leaves_conversation_untouched() -> None:
+    supervisor, client = _supervisor(TOP_TEN)
+    conversation = ConversationStore().get(None)
+    # The advisor presses "Arrêter" once the Data specialist has made its first Claude call.
+    supervisor.answer(conversation, "Les 10 clients les plus à risque", cancelled=lambda: len(client.calls) >= 2)
+
+    assert len(client.calls) == 2
+    assert conversation.history == []
+    assert conversation.state.last_list == []

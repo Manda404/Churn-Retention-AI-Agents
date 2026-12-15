@@ -1,4 +1,18 @@
-# Churn Retention AI Agents
+<h1 align="center">Churn Retention AI Agents</h1>
+
+<p align="center"><strong>Une équipe d'agents Claude qui aide un conseiller à repérer les clients sur le départ, comprendre pourquoi, et agir.</strong></p>
+
+<p align="center">
+  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white">
+  <img alt="React 18" src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white">
+  <img alt="CatBoost" src="https://img.shields.io/badge/CatBoost-FFCC00?logoColor=black">
+  <img alt="SHAP" src="https://img.shields.io/badge/SHAP-explicabilit%C3%A9-8A2BE2">
+  <img alt="MLflow" src="https://img.shields.io/badge/MLflow-0194E2?logo=mlflow&logoColor=white">
+  <img alt="Claude Haiku" src="https://img.shields.io/badge/Claude-Haiku-D97757?logo=anthropic&logoColor=white">
+</p>
 
 Churn Retention AI Agents est un projet data science et agentique autour d'une question métier simple :
 
@@ -8,7 +22,13 @@ Le projet met en place une chaîne complète : une base PostgreSQL locale, un mo
 
 L'objectif n'est pas seulement de produire un score. L'objectif est d'aider un conseiller, un gestionnaire ou une équipe métier à comprendre les clients prioritaires, à justifier les décisions et à choisir une action adaptée.
 
-![La conversation avec le superviseur, et l'atelier des agents ouvert sur la réponse](docs/assets/app-conversation-atelier.png)
+### Accueil
+
+![Accueil : la question à poser, des exemples, les conversations à reprendre et l'équipe d'agents](docs/assets/app-accueil.png)
+
+### Une question et son déroulé
+
+![La réponse avec ses sources et sa fiabilité, et l'atelier des agents ouvert sur le graphe des échanges](docs/assets/app-conversation-atelier.png)
 
 ## Présentation Du Projet
 

@@ -40,3 +40,6 @@ app/dist/
 app/*.tsbuildinfo
 app/vite.config.js
 app/vite.config.d.ts
+
+# Maquettes de brainstorming (locales)
+.superpowers/

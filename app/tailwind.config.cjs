@@ -1,47 +1,36 @@
 /** @type {import('tailwindcss').Config} */
+// Tokens from docs/frontend/02_direction_retenue.md (direction B, "Dossier conseiller").
 module.exports = {
-  darkMode: ["class"],
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
-        primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
+        paper: "#F5F1EA",
+        surface: "#FFFDF9",
+        ink: "#1F1D1A",
+        muted: "#6B655C",
+        line: "#E4DDD1",
+        "line-strong": "#C9C0B2",
+        action: { DEFAULT: "#23408E", hover: "#1A3173" },
+        ok: "#3E8E63",
+        warn: { DEFAULT: "#8A4B00", bg: "#FBF0DC" },
+        risk: {
+          low: "#5B7DB1",
+          "low-text": "#3F5F94",
+          medium: "#D98A1E",
+          "medium-text": "#A86410",
+          high: "#C2471B",
+          "high-text": "#B13F15",
         },
-        secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
-        },
-        muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
-        },
-        accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
-        },
-        destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
-        },
-        card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
-        },
-      },
-      borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
-        sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
+        serif: ['"Fraunces Variable"', "Georgia", "serif"],
+        sans: ['"Source Sans 3"', "system-ui", "sans-serif"],
+      },
+      borderRadius: {
+        btn: "8px",
+        item: "10px",
+        card: "14px",
       },
     },
   },

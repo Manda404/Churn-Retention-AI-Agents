@@ -9,18 +9,6 @@ export default defineConfig({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
-  build: {
-    chunkSizeWarningLimit: 650,
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          charts: ["recharts"],
-          motion: ["framer-motion"],
-          icons: ["lucide-react"],
-        },
-      },
-    },
-  },
   server: {
     port: 5173,
   },

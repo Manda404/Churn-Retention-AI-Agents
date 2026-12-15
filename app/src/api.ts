@@ -42,29 +42,40 @@ export type ChatResponse = {
 
 const API_BASE = import.meta.env.VITE_CHURN_RETENTION_AI_AGENTS_API_BASE_URL || "http://127.0.0.1:8000";
 
+export class ApiError extends Error {}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: { "Content-Type": "application/json", ...init?.headers },
-    ...init,
-  });
-  const payload = await response.json();
-  if (!response.ok) throw new Error(payload.detail || "Churn Retention AI Agents API request failed");
-  return payload;
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...init?.headers },
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new ApiError("Le serveur ne répond pas. Vérifiez que l'API est lancée.");
+  }
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(payload?.detail ? String(payload.detail) : `Le serveur a renvoyé une erreur (${response.status}).`);
+  }
+  return payload as T;
 }
 
 export function health() {
   return request<{ status: string; service: string; version: string }>("/health");
 }
 
-export function chat(message: string, limit = 8) {
+export function chat(message: string, limit = 8, signal?: AbortSignal) {
   return request<ChatResponse>("/chat", {
     method: "POST",
     body: JSON.stringify({ message, limit }),
+    signal,
   });
 }
 
-export function customerProfile(customerId: string) {
-  return request<ChatResponse>(`/customers/${encodeURIComponent(customerId)}/profile`);
+export function customerProfile(customerId: string, signal?: AbortSignal) {
+  return request<ChatResponse>(`/customers/${encodeURIComponent(customerId)}/profile`, { signal });
 }
 
 export function rowsFromResponse(payload: ChatResponse | null): ChurnRetentionAIAgentsRow[] {

@@ -1,47 +1,47 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap");
+@import "@fontsource-variable/fraunces/opsz.css";
+@import "@fontsource/source-sans-3/400.css";
+@import "@fontsource/source-sans-3/600.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  :root {
-    --background: 210 29% 97%;
-    --foreground: 222 47% 11%;
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    --primary: 177 70% 25%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 210 40% 96%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 177 70% 35%;
-    --radius: 0.5rem;
-  }
-
-  * {
-    @apply border-border;
+  html {
+    color-scheme: light;
+    scrollbar-color: #c9c0b2 transparent;
   }
 
   body {
-    @apply bg-background font-sans text-foreground antialiased;
+    @apply bg-paper font-sans text-ink antialiased;
+    font-size: 15px;
   }
 
-  button,
-  input {
+  ::selection {
+    background: #23408e;
+    color: #fffdf9;
+  }
+
+  :focus-visible {
+    outline: 2px solid #23408e;
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  input,
+  textarea,
+  button {
     font: inherit;
+    caret-color: #23408e;
+  }
+
+  a {
+    text-underline-offset: 3px;
   }
 }
 
-@layer components {
-  .recharts-wrapper text {
-    font-size: 12px;
+@layer utilities {
+  .tnum {
+    font-variant-numeric: tabular-nums;
   }
 }

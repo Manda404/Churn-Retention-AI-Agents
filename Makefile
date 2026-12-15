@@ -29,45 +29,67 @@ MLFLOW_PID := $(PID_DIR)/mlflow.pid
 
 .PHONY: help setup install postgres postgres-stop status data-status \
 	build-data drift train queue recommendations pipeline \
-	api api-stop app app-stop mlflow mlflow-stop start stop restart test eval-agentic check-agents-live lint format clean-logs
+	api api-stop api-restart app app-stop app-restart mlflow mlflow-stop mlflow-restart \
+	start stop restart logs test eval-agentic check-agents-live lint format clean-logs
 
 help:
+	@echo ""
 	@echo "$(PROJECT_NAME) - commandes disponibles"
+	@echo "=============================================================="
 	@echo ""
-	@echo "Setup"
-	@echo "  make setup             Installer les dependances Poetry"
-	@echo "  make postgres          Demarrer PostgreSQL avec Docker"
-	@echo "  make postgres-stop     Arreter PostgreSQL sans supprimer les donnees"
+	@echo "DEMARRAGE RAPIDE"
+	@echo "  make start             Tout lancer : PostgreSQL + API + interface"
+	@echo "                         (l'API et l'interface sont toujours relancees,"
+	@echo "                          pour charger le dernier code et le .env)"
+	@echo "  make stop              Tout arreter : API + interface + MLflow + PostgreSQL"
+	@echo "  make restart           Tout arreter puis tout relancer"
+	@echo "  make status            Voir ce qui tourne"
 	@echo ""
-	@echo "Pipelines"
+	@echo "SERVICE PAR SERVICE"
+	@echo "  make postgres          Lancer PostgreSQL (Docker)      make postgres-stop"
+	@echo "  make api               Lancer l'API                    make api-stop     make api-restart"
+	@echo "  make app               Lancer l'interface web          make app-stop     make app-restart"
+	@echo "  make mlflow            Lancer MLflow                   make mlflow-stop  make mlflow-restart"
+	@echo "  make logs              Suivre les journaux API + interface (Ctrl+C pour quitter)"
+	@echo ""
+	@echo "INSTALLATION (une seule fois)"
+	@echo "  make setup             Installer les dependances Python (Poetry)"
+	@echo ""
+	@echo "DONNEES ET MODELE (rarement)"
+	@echo "  make pipeline          Tout regenerer : donnees -> drift -> modele -> file -> recommandations"
 	@echo "  make build-data        Generer/recharger les donnees (N_CUSTOMERS=$(N_CUSTOMERS))"
-	@echo "  make drift             Generer le dashboard de drift"
+	@echo "  make drift             Generer le tableau de bord de derive"
 	@echo "  make train             Entrainer le modele churn CatBoost"
 	@echo "  make queue             Construire la file de retention"
 	@echo "  make recommendations   Generer les recommandations de retention"
-	@echo "  make pipeline          Executer data -> drift -> train -> queue -> recommendations"
+	@echo "  make data-status       Compter les lignes des fichiers generes"
 	@echo ""
-	@echo "Run"
-	@echo "  make api               Lancer l'API FastAPI en arriere-plan"
-	@echo "  make app               Lancer l'interface web (rechargement automatique a chaque modif)"
-	@echo "  make mlflow            Lancer MLflow UI en arriere-plan"
-	@echo "  make start             Demarrer PostgreSQL + API + interface web"
-	@echo "  make stop              Arreter API + interface + MLflow + PostgreSQL"
-	@echo "  make restart           Redemarrer l'application"
+	@echo "VERIFICATIONS"
+	@echo "  make test              Lancer les tests (sans Claude)"
+	@echo "  make eval-agentic      Evaluer le RAG et le modele churn (sans Claude)"
+	@echo "  make check-agents-live Rejouer 3 questions avec les vrais agents (cle Claude, quelques centimes)"
+	@echo "  make lint              Verifier le code (Ruff)"
+	@echo "  make format            Formater le code (Ruff)"
 	@echo ""
-	@echo "Controle"
-	@echo "  make status            Voir l'etat des services locaux"
-	@echo "  make data-status       Compter les principaux fichiers generes"
-	@echo "  make test              Lancer les tests"
-	@echo "  make eval-agentic      Evaluer le RAG et le modele churn (rapide, sans Claude)"
-	@echo "  make check-agents-live Rejouer 3 tours de conversation avec les vrais agents (cle Claude)"
-	@echo "  make lint              Lancer Ruff"
-	@echo "  make format            Formater avec Ruff"
+	@echo "ADRESSES"
+	@echo "  Interface: http://$(APP_HOST):$(APP_PORT)"
+	@echo "  API:       http://$(API_HOST):$(API_PORT)"
+	@echo "  MLflow:    http://$(MLFLOW_HOST):$(MLFLOW_PORT)"
 	@echo ""
-	@echo "URLs"
-	@echo "  API:      http://$(API_HOST):$(API_PORT)"
-	@echo "  App:      http://$(APP_HOST):$(APP_PORT)"
-	@echo "  MLflow:   http://$(MLFLOW_HOST):$(MLFLOW_PORT)"
+
+# Stop a service of THIS project: the process in its PID file, plus whatever of this project still
+# listens on its port (a stale PID file never leaves an old API running). $(1)=label $(2)=pid file $(3)=port
+define stop_service
+	@pids="$$(cat $(2) 2>/dev/null) $$(lsof -tiTCP:$(3) -sTCP:LISTEN 2>/dev/null)"; stopped=0; \
+	for pid in $$pids; do \
+		if kill -0 $$pid 2>/dev/null && lsof -a -p $$pid -d cwd -Fn 2>/dev/null | grep -q "^n$(CURDIR)"; then \
+			kill $$pid; stopped=1; \
+		fi; \
+	done; \
+	rm -f $(2); \
+	for i in 1 2 3 4 5 6 7 8 9 10; do lsof -tiTCP:$(3) -sTCP:LISTEN >/dev/null 2>&1 || break; sleep 0.5; done; \
+	if [ $$stopped = 1 ]; then echo "$(1) arrete(e)"; else echo "$(1) n'etait pas lance(e)"; fi
+endef
 
 setup: install
 
@@ -100,7 +122,12 @@ pipeline: build-data drift train queue recommendations
 api:
 	@mkdir -p $(LOG_DIR) $(PID_DIR)
 	@if [ -f "$(API_PID)" ] && kill -0 "$$(cat $(API_PID))" 2>/dev/null; then \
-		echo "API deja lancee: http://$(API_HOST):$(API_PORT)"; \
+		echo "API deja lancee: http://$(API_HOST):$(API_PORT) (make api-restart pour la relancer)"; \
+	elif lsof -nP -iTCP:$(API_PORT) -sTCP:LISTEN >/dev/null 2>&1; then \
+		pid=$$(lsof -tiTCP:$(API_PORT) -sTCP:LISTEN | head -1); \
+		echo "Le port $(API_PORT) est deja pris par le processus $$pid ($$(ps -o comm= -p $$pid))."; \
+		echo "Lancez 'make stop', ou arretez-le (kill $$pid), puis relancez."; \
+		exit 1; \
 	else \
 		echo "Lancement API: http://$(API_HOST):$(API_PORT)"; \
 		CHURN_RETENTION_AI_AGENTS_API_HOST=$(API_HOST) CHURN_RETENTION_AI_AGENTS_API_PORT=$(API_PORT) \
@@ -112,17 +139,9 @@ api:
 	fi
 
 api-stop:
-	@if [ -f "$(API_PID)" ]; then \
-		if kill -0 "$$(cat $(API_PID))" 2>/dev/null; then \
-			kill "$$(cat $(API_PID))"; \
-			echo "API arretee"; \
-		else \
-			echo "API deja arretee"; \
-		fi; \
-		rm -f "$(API_PID)"; \
-	else \
-		echo "Aucun PID API trouve"; \
-	fi
+	$(call stop_service,API,$(API_PID),$(API_PORT))
+
+api-restart: api-stop api
 
 app:
 	@mkdir -p $(LOG_DIR) $(PID_DIR)
@@ -143,17 +162,9 @@ app:
 	fi
 
 app-stop:
-	@if [ -f "$(APP_PID)" ]; then \
-		if kill -0 "$$(cat $(APP_PID))" 2>/dev/null; then \
-			kill "$$(cat $(APP_PID))"; \
-			echo "Interface arretee"; \
-		else \
-			echo "Interface deja arretee"; \
-		fi; \
-		rm -f "$(APP_PID)"; \
-	else \
-		echo "Aucun PID interface trouve"; \
-	fi
+	$(call stop_service,Interface,$(APP_PID),$(APP_PORT))
+
+app-restart: app-stop app
 
 mlflow:
 	@mkdir -p $(LOG_DIR) $(PID_DIR)
@@ -177,27 +188,24 @@ mlflow:
 	fi
 
 mlflow-stop:
-	@if [ -f "$(MLFLOW_PID)" ]; then \
-		if kill -0 "$$(cat $(MLFLOW_PID))" 2>/dev/null; then \
-			kill "$$(cat $(MLFLOW_PID))"; \
-			echo "MLflow arrete"; \
-		else \
-			echo "MLflow deja arrete"; \
-		fi; \
-		rm -f "$(MLFLOW_PID)"; \
-	else \
-		echo "Aucun PID MLflow trouve"; \
-	fi
+	$(call stop_service,MLflow,$(MLFLOW_PID),$(MLFLOW_PORT))
 
-start: postgres api app
+mlflow-restart: mlflow-stop mlflow
+
+# The API and the interface are always restarted, so they never keep old code or an old .env.
+start: postgres api-stop app-stop api app
 	@echo ""
 	@echo "$(PROJECT_NAME) lance."
-	@echo "API: http://$(API_HOST):$(API_PORT)"
-	@echo "App: http://$(APP_HOST):$(APP_PORT)"
+	@echo "Interface: http://$(APP_HOST):$(APP_PORT)"
+	@echo "API:       http://$(API_HOST):$(API_PORT)"
+	@echo "Pour tout arreter: make stop"
 
 stop: api-stop app-stop mlflow-stop postgres-stop
 
 restart: stop start
+
+logs:
+	@tail -n 20 -f $(API_LOG) $(APP_LOG)
 
 status:
 	@echo "Docker/PostgreSQL:"

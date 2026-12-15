@@ -8,7 +8,7 @@ L'interface fonctionne, mais elle ressemble à un modèle de départ shadcn/ui p
 
 Le problème n'est pas seulement esthétique. L'objet central du métier (un portefeuille de clients à risque, classés, avec une action à mener) n'a pas d'écran à lui : il disparaît dans l'historique du chat. Et la partie la plus intéressante du produit, plusieurs agents qui collaborent, n'apparaît qu'après coup, sous forme de liste figée et de JSON brut.
 
-**Score d'utilisabilité : 17/40 (« faible »)** sur les 10 heuristiques de Nielsen. **50 défauts** relevés, dont 1 bloquant (P0) et 24 majeurs (P1).
+**Score d'utilisabilité : 17/40 (« faible »)** sur les 10 heuristiques de Nielsen. **50 défauts** relevés, dont 1 bloquant (P0), 21 majeurs (P1), 24 mineurs (P2) et 4 finitions (P3).
 
 ## 2. Comment le front-end est construit aujourd'hui
 

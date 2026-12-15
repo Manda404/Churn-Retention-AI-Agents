@@ -1,4 +1,3 @@
-from churn_retention_ai_agents.agents.reasoning_orchestrator import ReasoningOrchestrator
 from churn_retention_ai_agents.config import ChurnModelConfig, load_churn_model_config
 from churn_retention_ai_agents.logging import PROJECT_ROOT
 
@@ -85,12 +84,6 @@ def test_churn_thresholds_separate_classification_and_business_bands() -> None:
     assert config.thresholds.risk_level(0.8) == "VERY_HIGH"
 
 
-def test_reasoning_orchestrator_uses_configured_thresholds() -> None:
-    config = load_churn_model_config("config/churn_model.yml")
-    reasoning = ReasoningOrchestrator(config.thresholds)
-
-    assert reasoning._risk_band(0.2) == "MEDIUM"
-    assert reasoning._probability_interpretation(0.2) == "risque moyen"
 
 
 def test_load_churn_model_config_from_notebooks_cwd(monkeypatch) -> None:

@@ -1,6 +1,6 @@
 # Système agentique conversationnel : design
 
-Date : 15 décembre 2026. Statut : en attente de validation.
+Date : 15 décembre 2026. Statut : validé le 15 décembre 2026.
 
 ## Intention
 
@@ -186,3 +186,9 @@ Maquette : `.superpowers/brainstorm/…/content/conversation-layouts-v2.html` (o
 4. **Un clic sur un nom de client** envoie « Dossier de Prénom Nom » dans la conversation.
 5. **Plafonds :** 8 délégations par question, 4 tours d'outils par agent, 45 s au total.
 6. **L'option B a été retenue** sur ma recommandation, après ton « vas-y ».
+7. **`SQLAgent` est remplacé par `CustomerSearchTool`** : il choisissait sa requête par mots-clés, ce qui reproduisait le routage retiré.
+8. **Les graphiques sont des pièces jointes `chart`** (colonnes x et y, lignes de l'outil), dessinées par l'écran : il n'y a pas de bibliothèque Plotly côté front, et on n'ajoute pas de dépendance.
+9. **`LLM_ENABLED` est retiré** : c'est la présence de la clé Claude qui décide.
+10. **« Les plus à risque » se classe par probabilité de départ**, et « à traiter en priorité » par score de priorité. L'agent Données a les deux classements.
+11. **Les classements et agrégats lisent la photo la plus récente** de la file de priorité : la table en contient deux, ce qui doublait les totaux et pouvait répéter un client.
+12. **L'agent Email rédige aussi pour un client sans recommandation détaillée** (9 clients sur 10 n'en ont pas) : le canal vient alors de sa ligne dans la file de priorité, et la validation par un conseiller reste obligatoire.

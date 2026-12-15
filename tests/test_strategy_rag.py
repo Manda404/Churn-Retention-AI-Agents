@@ -1,7 +1,6 @@
 from pathlib import Path
 
-from churn_retention_ai_agents.agents import StrategyRAGAgent, SupervisorAgent
-from churn_retention_ai_agents.config import load_churn_model_config
+from churn_retention_ai_agents.agents import StrategyRAGAgent
 from churn_retention_ai_agents.rag import StrategyDocumentLoader, StrategyRetriever
 
 
@@ -57,15 +56,3 @@ def test_strategy_rag_agent_returns_dataframe() -> None:
     assert not response.data.empty
     assert "title" in response.data.columns
     assert response.metadata["retrieval_status"] in {"relevant", "corrected"}
-
-
-def test_supervisor_routes_strategy_question_to_rag() -> None:
-    config = load_churn_model_config("config/churn_model.yml")
-    supervisor = SupervisorAgent(config, rag_agent=StrategyRAGAgent("data/docs/strategy_marketing"))
-
-    response = supervisor.rag_agent.search(
-        "Quelle strategie marketing ciblee pour un client insatisfait du service ?"
-    )
-
-    assert not response.data.empty
-    assert "strategie" in response.answer.lower()

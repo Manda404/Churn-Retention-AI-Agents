@@ -4,19 +4,14 @@ Ce module evalue le systeme multi-agent separement du modele ML.
 
 ## Ce qui est evalue rapidement
 
-- routage du Supervisor;
-- precision/recall/F1 de selection des agents;
-- selection et succes des tools;
+- routage du superviseur Claude : verifie en direct par `make check-agents-live` (cle Claude requise), car il est decide au moment de la question ;
 - retrieval RAG avec Precision@K, Recall@K, Hit Rate@K, MRR, nDCG;
-- coherence minimale de la reponse finale avec les traces;
-- latence des runs de fixture;
 - metriques ML independantes depuis `data/raw/churn_retention_ai_agents_csv/churn_label.csv`.
 
 ## Ce qui reste volontairement NOT AVAILABLE
 
 - cout et tokens LLM si le provider ne remonte pas d'usage;
 - SHAP local par client tant que les valeurs SHAP par observation ne sont pas persistees;
-- telemetry native CrewAI tant que les tasks CrewAI ne publient pas leurs evenements detailles;
 - evaluation live PostgreSQL si le service local n'est pas demarre.
 
 ## Commandes

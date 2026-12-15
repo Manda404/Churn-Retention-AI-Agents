@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from enum import StrEnum
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -11,33 +10,6 @@ from pydantic import BaseModel, Field
 
 RiskLevel = Literal["LOW", "MEDIUM", "HIGH", "VERY_HIGH", "UNKNOWN"]
 ScoringMode = Literal["live", "persisted", "unavailable"]
-
-
-class IntentType(StrEnum):
-    """Canonical routing intents supported by Churn Retention AI Agents."""
-
-    CUSTOMER_PROFILE = "customer_profile"
-    CHURN_PREDICTION = "churn_prediction"
-    CHURN_EXPLANATION = "churn_explanation"
-    RETENTION_RECOMMENDATION = "retention_recommendation"
-    EMAIL_DRAFT = "email_draft"
-    SQL_ANALYSIS = "sql_analysis"
-    KPI_ANALYSIS = "kpi_analysis"
-    VISUALIZATION = "visualization"
-    GENERAL_KNOWLEDGE = "general_knowledge"
-    UNKNOWN = "unknown"
-
-
-class RoutingDecision(BaseModel):
-    """Typed result returned by the supervisor router."""
-
-    intent: IntentType
-    customer_id: str | None = None
-    required_agents: list[str] = Field(default_factory=list)
-    required_tools: list[str] = Field(default_factory=list)
-    confidence: float = 1.0
-    mode: Literal["deterministic", "llm", "deterministic_override"] = "deterministic"
-    reason: str | None = None
 
 
 class ChurnPrediction(BaseModel):
@@ -131,7 +103,7 @@ class AnalysisContext(BaseModel):
 
     request_id: str = Field(default_factory=lambda: uuid4().hex)
     user_query: str
-    intent: IntentType = IntentType.UNKNOWN
+    intent: str = "unknown"
     customer_id: str | None = None
     customer_profile: CustomerProfile | dict[str, Any] | None = None
     churn_prediction: ChurnPrediction | None = None
@@ -149,8 +121,6 @@ class AnalysisContext(BaseModel):
     started_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     completed_at: datetime | None = None
     latency_ms: int | None = None
-    crewai_available: bool = False
-    crewai_process: str | None = None
 
     def mark_completed(self) -> None:
         """Record completion time and latency."""

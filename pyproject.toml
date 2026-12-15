@@ -26,7 +26,6 @@ dependencies = [
     "plotly>=7.0.0,<8.0.0",
     "fastapi>=0.141.1,<1.0.0",
     "uvicorn[standard]>=0.52.4,<1.0.0",
-    "crewai>=1.7.0,<2.0.0",
     "anthropic (>=2.21,<3)",
     "httpx (>=0.28.1,<0.29)",
     "python-multipart (>=0.0.32,<0.1)",

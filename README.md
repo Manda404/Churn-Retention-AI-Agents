@@ -36,7 +36,7 @@ Quelques limites sont assumées explicitement :
 - le scoring churn servi par les agents s'appuie sur les prédictions batch persistées dans PostgreSQL ;
 - le scoring live CatBoost existe comme frontière de service, mais reste indisponible tant que les artefacts modèle et preprocessing ne sont pas persistés ;
 - les explications SHAP exposées sont globales ou indisponibles ; elles ne sont pas présentées comme des explications locales client si les valeurs locales manquent ;
-- CrewAI pilote le plan d'orchestration des parcours client, tandis que les outils métier Churn Retention AI Agents exécutent les opérations data, ML, SHAP, RAG, recommandation et email ;
+- un superviseur Claude Haiku décide quels agents appeler ; chaque agent Claude choisit ses outils, et tous les chiffres viennent de ces outils (PostgreSQL, CatBoost, SHAP, RAG), jamais du LLM ;
 - l'API est prévue pour un usage local de développement, pas pour une exposition publique sans authentification, autorisation et rate limiting.
 
 ## Problématique
@@ -91,53 +91,26 @@ Churn Retention AI Agents construit une file de clients prioritaires et propose 
 
 La couche agentique transforme le projet en assistant interactif. Les agents peuvent interroger SQL, produire des KPI, rechercher dans les documents marketing, générer des graphiques, expliquer une prédiction ou rédiger un email.
 
-Pour les parcours client individuels, le `SupervisorAgent` produit une décision de routage typée puis délègue à un orchestrateur CrewAI séquentiel. CrewAI porte le plan de contrôle (`Agent`, `Task`, `Crew`, `Process`, `kickoff`) tandis que les opérations sensibles restent exécutées par les outils déterministes Churn Retention AI Agents: SQL, scoring churn, SHAP, RAG, recommandation et email.
+Le conseiller converse avec un superviseur Claude Haiku. Celui-ci lit la conversation, comprend de qui l'on parle (« la troisième », « elle »), délègue à 8 agents spécialisés Claude Haiku, puis rédige la réponse. Chaque agent choisit ses outils parmi les outils déterministes du projet : SQL en lecture seule, scores CatBoost persistés, SHAP, RAG, recommandations et brouillons d'email. Les tableaux, graphiques et brouillons sont joints tels que les outils les renvoient. L'interface montre la collaboration en direct.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  U[Utilisateur métier] --> UI[Interface web locale]
-  UI --> API[FastAPI Churn Retention AI Agents API]
-  API --> S[SupervisorAgent]
-  S --> C[CrewAI RetentionCrewOrchestrator]
-
-  S --> SQLA[SQLAgent]
-  S --> KPIA[KPIAgent]
-  C --> RA[RetentionAdvisorAgent]
-  C --> XA[ExplainabilityAgent]
-  C --> CPA[CustomerProfileAgent]
-  C --> RAGA[StrategyRAGAgent]
-  S --> VIZA[DataVisualizationAgent]
-  C --> EA[EmailDraftingAgent]
-
-  SQLA --> SQLT[SQLTool]
-  KPIA --> KPIT[KPITool]
-  RA --> RT[RetentionTool]
-  CPA --> CPT[CustomerProfileTool]
-  XA --> XT[ExplainabilityTool]
-  RAGA --> RAGT[StrategyRAGTool]
-  VIZA --> VIZT[VisualizationTool]
-  EA --> ET[EmailDraftingTool]
-
-  SQLT --> PG[(PostgreSQL)]
-  KPIT --> PG
-  RT --> PG
-  CPT --> PG
-
-  XT --> SHAP[SHAP reports]
-  RAGT --> DOCS[Marketing strategy documents]
-  VIZT --> PLOT[Plotly figures]
-  ET --> DRAFT[Email drafts]
-
-  PG --> RESP[AgentResponse]
-  SHAP --> RESP
-  DOCS --> RESP
-  PLOT --> RESP
-  DRAFT --> RESP
-  RESP --> S
-  S --> API
-  API --> UI
+  U[Conseiller] --> UI[Interface web : conversation + atelier des agents]
+  UI -->|SSE /chat/stream| API[FastAPI]
+  API --> S[Superviseur Claude Haiku]
+  S --> D[Données] & P[Profil] & PR[Prédiction] & X[Explication]
+  S --> ST[Stratégie] & C[Conseil] & E[Email] & K[Indicateurs]
+  D --> RT[RetentionTool / CustomerSearchTool]
+  P --> CPT[CustomerProfileTool]
+  PR --> CHT[ChurnPredictionTool]
+  X --> XT[ExplainabilityTool SHAP]
+  ST --> RAGT[StrategyRAGTool]
+  C --> RT
+  E --> ET[EmailDraftingTool]
+  K --> KPIT[KPITool]
+  RT & CPT & CHT & KPIT --> PG[(PostgreSQL)]
 ```
 
 ## Pipeline Data Et Machine Learning
@@ -177,8 +150,8 @@ flowchart TD
 Lecture rapide :
 
 - l'interface web envoie les questions métier à l'API FastAPI ;
-- le `SupervisorAgent` produit une `RoutingDecision` typée et choisit le workflow ;
-- les parcours client passent par `RetentionCrewOrchestrator`, qui construit un crew CrewAI séquentiel et appelle `kickoff` quand CrewAI est disponible ;
+- le superviseur Claude Haiku garde la mémoire de la conversation (liste affichée, client en cours) et décide quels agents appeler ;
+- chaque agent spécialisé est une courte boucle Claude « appel d'outil » (4 tours au plus) ; le superviseur délègue au plus 8 fois par question, en 45 s au plus ;
 - les agents utilisent des tools contrôlés pour interroger PostgreSQL, lire les artefacts SHAP, rechercher dans les documents RAG, recommander une action, générer un email ou produire un graphique ;
 - le pipeline data/ML prépare les données, entraîne CatBoost, produit les prédictions et alimente les tables de rétention utilisées par les agents.
 
@@ -204,8 +177,8 @@ Les dossiers historiques ou non essentiels ont été retirés afin de garder une
 
 Dans `src/churn_retention_ai_agents`, les sous-modules importants sont :
 
-- `agents/` : agents spécialisés et supervisor ;
-- `crews/` : orchestration CrewAI des parcours client ;
+- `agentic/` : superviseur Claude, 8 agents spécialisés, boucle d'outils et mémoire de conversation ;
+- `agents/` : agents des points d'API directs (profil client, recherche RAG) ;
 - `tools/` : frontières contrôlées vers SQL, RAG, SHAP, visualisation, email et scoring ;
 - `modeling/` : service de prédiction churn et contrat de features ;
 - `schemas/` : contrats Pydantic partagés entre agents et API ;
@@ -227,25 +200,21 @@ Elle permet de :
 
 ## Agents Créés
 
-La couche agentique de Churn Retention AI Agents est organisée autour d'un `SupervisorAgent` qui reçoit une question métier, identifie l'intention, puis appelle soit un agent spécialisé direct, soit le crew client. Elle retourne une réponse structurée avec les données, les traces SQL, les explications, les sources RAG, les visuels ou les brouillons d'email nécessaires.
+Le superviseur et les 8 agents tournent sur Claude Haiku (`claude-haiku-5-5`). Les agents ne se parlent pas directement : tout passe par le superviseur, qui transmet par exemple l'offre trouvée par Conseil à l'agent Email.
 
-Les agents créés dans le projet sont :
+| Agent | Rôle | Outils |
+| --- | --- | --- |
+| Superviseur | Lit la conversation, résout « la troisième » ou « elle », délègue, rédige la réponse. | `note_understanding`, un `ask_<agent>` par spécialiste |
+| Données | Classements (risque, priorité), recherche par nom/ville/région, comptage. | `top_at_risk`, `top_priority`, `find_customers`, `count_customers` |
+| Profil | Fiche d'un client. | `get_profile` |
+| Prédiction | Score de churn et niveau de risque. | `get_churn_score` |
+| Explication | Facteurs du modèle (SHAP global) et signaux du client. | `global_drivers`, `customer_signals` |
+| Stratégie | Fiches de stratégie de rétention (RAG). | `search_strategies` |
+| Conseil | Offre, canal, budget, raison. | `get_recommendation` |
+| Email | Brouillon rédigé par Claude, à valider par un conseiller. | `get_recommendation`, `save_draft` |
+| Indicateurs | KPI et graphiques (dont churn et valeur menacée par segment). | `kpi`, `chart` |
 
-| Agent | Rôle |
-| --- | --- |
-| `SupervisorAgent` | Route les questions vers les agents adaptés et compose la réponse finale. |
-| `SQLAgent` | Traduit les questions courantes en requêtes SQL contrôlées et interroge PostgreSQL en lecture seule. |
-| `KPIAgent` | Calcule des indicateurs métier : churn rate, clients prioritaires par région/agence, actions recommandées. |
-| `RetentionAdvisorAgent` | Récupère les clients les plus urgents à contacter et les recommandations de rétention associées. |
-| `CustomerProfileAgent` | Assemble le profil 360 d'un client précis avec contexte contrat, risque, priorité et recommandation. |
-| `ExplainabilityAgent` | Lit les artefacts SHAP pour expliquer les facteurs globaux qui influencent le modèle de churn. |
-| `StrategyRAGAgent` | Recherche dans les documents marketing internes pour proposer des leviers de rétention adaptés. |
-| `DataVisualizationAgent` | Transforme les résultats SQL ou KPI en graphiques Plotly exploitables dans l'interface. |
-| `EmailDraftingAgent` | Génère un brouillon d'email ou de message conseiller à partir d'une recommandation de rétention. |
-
-Tous les agents retournent un objet commun `AgentResponse`, ce qui permet à l'API FastAPI et au frontend de manipuler de la même façon une table SQL, un graphique Plotly, une réponse textuelle, une explication SHAP ou un brouillon d'email.
-
-Les parcours client utilisent aussi des contrats Pydantic partagés : `ChatRequest`, `ChatResponse`, `RoutingDecision`, `AnalysisContext`, `CustomerProfile`, `ChurnPrediction`, `SHAPExplanation`, `RetrievedDocument`, `RetentionRecommendation`, `EmailDraft`, `AgentExecutionTrace`, `ToolExecutionTrace` et `APIErrorResponse`.
+Les conversations sont gardées en mémoire par l'API (20 derniers échanges) : elles sont perdues à son redémarrage.
 
 ## API FastAPI
 
@@ -255,8 +224,9 @@ Endpoints principaux :
 | --- | --- |
 | `GET /health` | Liveness historique. |
 | `GET /health/live` | Vérifie que le processus API répond. |
-| `GET /health/ready` | Vérifie les dépendances légères : PostgreSQL, corpus RAG, CrewAI et mode de scoring. |
-| `POST /chat` | Point d'entrée conversationnel principal. |
+| `GET /health/ready` | Vérifie les dépendances légères : PostgreSQL, corpus RAG, clé Claude et mode de scoring. |
+| `POST /chat` | Un tour de conversation (`message`, `conversation_id`). |
+| `POST /chat/stream` | Le même tour en direct (SSE) : `resolved`, `call`, `thought`, `tool`, `return`, puis `answer`. |
 | `GET /customers/{customer_id}/profile` | Profil client 360. |
 | `POST /rag/search` | Recherche dans le corpus de stratégie marketing. |
 | `POST /sql/query` | SQL lecture seule, désactivé par défaut. |
@@ -285,15 +255,14 @@ Le corpus contient des fiches métier structurées pour plusieurs situations de 
 
 ## Configuration LLM Et APIs
 
-Churn Retention AI Agents charge automatiquement les variables présentes dans `.env`. Le supervisor peut utiliser un LLM pour classifier l'intention d'une question métier avant d'appeler les agents spécialisés.
+Churn Retention AI Agents charge automatiquement les variables présentes dans `.env`. Sans clé Claude, les agents ne peuvent pas travailler : l'interface l'indique, il n'y a pas de mode dégradé.
 
 Variables principales :
 
 ```text
-CHURN_RETENTION_AI_AGENTS_LLM_ENABLED=true
-LLM_PROVIDER=anthropic
 LLM_MODEL=claude-haiku-5-5
-ANTHROPIC_API_KEY=...        # sans clé : mode démo, routage par mots-clés seulement
+LLM_TIMEOUT_SECONDS=15
+ANTHROPIC_API_KEY=...        # obligatoire : superviseur et agents
 GROQ_API_KEY=...             # micro : transcription de la voix (Whisper via Groq)
 GROQ_WHISPER_MODEL=whisper-large-v3-turbo
 ```
@@ -379,7 +348,7 @@ cd app && npm run build
 Le typage statique est utile sur les modules runtime agentiques, mais le projet contient encore de la dette mypy dans certains modules historiques de génération/ETL :
 
 ```bash
-poetry run mypy src/churn_retention_ai_agents/agents src/churn_retention_ai_agents/crews src/churn_retention_ai_agents/modeling src/churn_retention_ai_agents/api src/churn_retention_ai_agents/schemas
+poetry run mypy src/churn_retention_ai_agents/agentic src/churn_retention_ai_agents/agents src/churn_retention_ai_agents/modeling src/churn_retention_ai_agents/api src/churn_retention_ai_agents/schemas
 ```
 
 ## MLflow
@@ -398,7 +367,7 @@ Avant une exposition production, il reste à traiter :
 
 - persister les artefacts CatBoost et preprocessing pour activer le scoring live ;
 - produire ou stocker des valeurs SHAP locales par client, modèle et date d'observation ;
-- brancher les tools métier comme tools CrewAI natifs si l'objectif est une exécution entièrement CrewAI ;
+- conserver les conversations en base (elles sont en mémoire aujourd'hui) ;
 - ajouter authentification, autorisation, audit sécurité et rate limiting ;
 - compléter le typage global des modules de génération synthétique, ETL et pipeline ;
 - remplacer le RAG local par un index vectoriel si le corpus devient volumineux.

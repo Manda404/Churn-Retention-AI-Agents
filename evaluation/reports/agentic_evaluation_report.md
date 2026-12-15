@@ -1,22 +1,9 @@
 CHURN_RETENTION_AI_AGENTS AGENT EVALUATION
 ===========================
 
-Supervisor
------------
-Routing Accuracy                 1.0
-Agent Precision                  0.7881
-Agent Recall                     1.0
-Agent F1                         0.8712
-Unnecessary Agent Call Rate      0.0
-Missing Agent Rate               0.0
-
-Tools
------
-Tool Selection Accuracy          1.0
-Tool Call Success Rate           1.0
-Invalid Tool Call Rate           0.0
-Missing Tool Call Rate           0.0
-Redundant Tool Call Rate         0.0
+Supervisor routing
+------------------
+checked live by evaluation/live_conversation_check.py (Anthropic key required)
 
 RAG
 ---
@@ -43,37 +30,8 @@ Confusion Matrix                 [[51710, 906], [7004, 380]]
 Recall At Top 10 Pct             0.1884
 Lift At Top 10 Pct               1.8838
 
-Agent Response
---------------
-Groundedness                     0.8333
-Unsupported Claim Rate           0.0
-Hallucination Rate               0.0
-
-Reliability
------------
-Routing Score                    0.9091
-Tool Score                       1.0
-Rag Score                        1.0
-Groundedness Score               1.0
-Error Rate                       0.0
-End-to-end Routing Pass Rate     100.00%
-
-Performance
------------
-Latency P50 Ms                   13.5
-Latency P95 Ms                   28.5
-Latency P99 Ms                   31.3
-
-Cost
-----
-Llm Calls Per Request            NOT_AVAILABLE
-Tokens Per Request               NOT_AVAILABLE
-Token Cost                       NOT_AVAILABLE
-Reason                           The current local traces do not include provider token usage.
-
 Audit Missing Items
 -------------------
-- Native CrewAI task telemetry
 - Customer-level SHAP values aligned by observation/model version
 - LLM token usage/cost capture
-- Persistent evaluation history dashboard
+- Persistent conversations (in memory today)

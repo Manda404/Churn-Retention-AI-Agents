@@ -5,11 +5,9 @@ from churn_retention_ai_agents.schemas.analysis_context import (
     AnalysisContext,
     ChurnPrediction,
     CustomerProfile,
-    IntentType,
     RetentionRecommendation,
     RetrievedDocument,
     RiskLevel,
-    RoutingDecision,
     SHAPExplanation,
     ToolExecutionTrace,
 )
@@ -19,11 +17,9 @@ __all__ = [
     "AgentExecutionTrace",
     "ChurnPrediction",
     "CustomerProfile",
-    "IntentType",
     "RiskLevel",
     "RetentionRecommendation",
     "RetrievedDocument",
-    "RoutingDecision",
     "SHAPExplanation",
     "ToolExecutionTrace",
 ]

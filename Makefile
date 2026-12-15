@@ -59,7 +59,7 @@ help:
 	@echo "  make status            Voir l'etat des services locaux"
 	@echo "  make data-status       Compter les principaux fichiers generes"
 	@echo "  make test              Lancer les tests"
-	@echo "  make eval-agentic      Evaluer le routage/tools/RAG avec fixtures deterministes"
+	@echo "  make eval-agentic      Evaluer le RAG et le modele churn (rapide, sans Claude)"
 	@echo "  make lint              Lancer Ruff"
 	@echo "  make format            Formater avec Ruff"
 	@echo ""

@@ -58,7 +58,7 @@ def test_serialize_dataframe_response() -> None:
             "missing": [pd.NA],
         }
     )
-    response = AgentResponse(agent_name="SQLAgent", answer="ok", data=dataframe)
+    response = AgentResponse(agent_name="SQLTool", answer="ok", data=dataframe)
 
     payload = serialize_agent_response(response)
 

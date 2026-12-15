@@ -2,6 +2,8 @@
 
 This note records the production-oriented corrections applied after the technical audit.
 
+> Update, 15 December 2026: CrewAI, `SupervisorAgent`, `RoutingDecision`/`IntentType` and the keyword router were removed. Orchestration is now a Claude Haiku supervisor delegating to eight Claude specialists (`src/churn_retention_ai_agents/agentic/`); see `docs/superpowers/specs/2026-12-15-systeme-agentique-conversation-design.md`. The lines below about routing and CrewAI describe the previous system.
+
 ## Critical Corrections
 
 - Supervisor routing is now represented by a typed `RoutingDecision` and canonical `IntentType` values.

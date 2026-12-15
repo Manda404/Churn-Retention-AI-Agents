@@ -10,7 +10,7 @@ const clean = (text: string) => {
   return (/^\s/.test(text) && inner ? " " : "") + inner + (/\s$/.test(text) && inner ? " " : "") || (text ? " " : "");
 };
 
-const agentColor = (agent: string) => (agent === "PredictionAgent" ? "#23408E" : "#2F7550");
+export const agentColor = (agent: string) => (agent === "PredictionAgent" ? "#23408E" : "#2F7550");
 
 /** The answer's text, each sourced passage a button that opens the agent which produced it. */
 export function SourcedText({

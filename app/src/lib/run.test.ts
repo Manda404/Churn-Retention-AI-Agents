@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { scenarioEvents, topTenEvents } from "./demo.ts";
-import { timeline, view, type StreamEvent } from "./run.ts";
+import { crew, timeline, view, type StreamEvent } from "./run.ts";
 
 const chips = (events: StreamEvent[], shown?: number) => view(events, shown).phases.map((p) => [p.label, p.state, p.meta]);
 
@@ -97,4 +97,14 @@ test("the demo's top ten carries its table", () => {
   const run = view(topTenEvents());
   assert.equal(run.outcome, "done");
   assert.equal((run.answer?.attachments as Array<{ data: unknown[] }>)[0].data.length, 10);
+});
+
+test("the answer's footer lists each agent with its time, or its error when it gave up", () => {
+  assert.deepEqual(crew(view(scenarioEvents("normal"))), [
+    { agent: "PredictionAgent", meta: "1,5 s", failed: false },
+    { agent: "ExplanationAgent", meta: "3,6 s", failed: false },
+  ]);
+  const failed = crew(view(scenarioEvents("fail")));
+  assert.deepEqual(failed.at(-1), { agent: "ExplanationAgent", meta: "erreur 503", failed: true });
+  assert.equal(crew(view(scenarioEvents("retry"))).at(-1)?.failed, false);
 });

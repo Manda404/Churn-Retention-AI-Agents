@@ -3,12 +3,12 @@ import { AlertTriangle } from "lucide-react";
 
 import type { Attachment } from "@/api";
 import { Attachments } from "@/components/AnswerResult";
-import { IssueBox, ReliabilityBox, SourcedText } from "@/components/AnswerSources";
+import { agentColor, IssueBox, ReliabilityBox, SourcedText } from "@/components/AnswerSources";
 import { Button } from "@/components/ui/button";
 import { nodeName } from "@/lib/agents";
 import { issue as issueOf } from "@/lib/answer";
 import { plainText } from "@/lib/customer";
-import { seconds, view, type Phase, type RunView, type StreamEvent } from "@/lib/run";
+import { crew, seconds, view, type Phase, type RunView, type StreamEvent } from "@/lib/run";
 import { cn } from "@/lib/utils";
 
 export type Turn = { id: number; question: string; events: StreamEvent[]; startedAt: number };
@@ -89,7 +89,7 @@ function TurnView({
           {renderAnswer ? (
             renderAnswer(turn, run)
           ) : (
-            <AnswerBox run={run} onAsk={onAsk}>
+            <AnswerBox run={run} onAsk={onAsk} footer={answer && !running ? <AnswerFooter run={run} open={open} onOpen={showOpen} /> : undefined}>
               {answer?.text && answer.sources?.length ? (
                 <SourcedText
                   text={answer.text}
@@ -131,7 +131,7 @@ function TurnView({
 }
 
 /** The answer as it is written (live tokens, then the final text), and the data the agents attached. */
-export function AnswerBox({ run, onAsk, children }: { run: RunView; onAsk: (text: string) => void; children?: ReactNode }) {
+export function AnswerBox({ run, onAsk, children, footer }: { run: RunView; onAsk: (text: string) => void; children?: ReactNode; footer?: ReactNode }) {
   const running = run.outcome === "running";
   const text = run.answer?.text ?? run.draft;
   if (!text && running) {
@@ -151,9 +151,64 @@ export function AnswerBox({ run, onAsk, children }: { run: RunView; onAsk: (text
         {running && <span aria-hidden="true" className="caret ml-0.5 inline-block h-[1.05em] w-0.5 translate-y-[3px] bg-ink" />}
       </p>
       {attachments.length > 0 && <Attachments attachments={attachments} onAsk={onAsk} />}
+      {footer}
     </div>
   );
 }
+
+/** How a finished answer was prepared: the agents that worked on it, and the way into its workshop. */
+function AnswerFooter({ run, open, onOpen }: { run: RunView; open: boolean; onOpen: () => void }) {
+  const members = crew(run);
+  return (
+    <div className="-mx-[18px] -mb-4 mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line px-[18px] py-3">
+      <span className="text-[13px] text-muted">Comment cette réponse a été préparée</span>
+      <ul aria-label="Agents qui ont travaillé" className="flex flex-1 flex-wrap items-center gap-1.5">
+        {members.map(({ agent, meta, failed }) => (
+          <li
+            key={agent}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border py-[3px] pl-[3px] pr-2.5 text-[13px]",
+              failed ? "border-[#E2A49C] bg-[#FBE9E7] text-[#9B2C22]" : "border-line bg-paper",
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold text-white"
+              style={{ background: failed ? "#B3261E" : agentColor(agent) }}
+            >
+              {nodeName(agent)[0]}
+            </span>
+            <span className="font-semibold">{nodeName(agent)}</span>
+            {meta && <span className={cn("tnum", !failed && "text-muted")}>{meta}</span>}
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-expanded={open}
+        className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-action px-3.5 text-sm font-semibold text-action transition-colors hover:bg-action hover:text-white"
+      >
+        <PanelIcon />
+        Voir le déroulé
+        <Arrow />
+      </button>
+    </div>
+  );
+}
+
+const PanelIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+    <rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+    <path d="M9.5 2.5v11" stroke="currentColor" strokeWidth="1.4" />
+  </svg>
+);
+
+const Arrow = () => (
+  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">
+    <path d="M2.5 7h9m-3.5-3.5L11.5 7 8 10.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
 
 function stoppedNote(run: RunView, writing: boolean) {
   if (writing) return "Réponse interrompue avant la fin : la rédaction a été coupée.";

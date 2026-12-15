@@ -146,6 +146,20 @@ export function view(events: StreamEvent[], shown?: number): RunView {
   };
 }
 
+export type CrewMember = { agent: string; meta: string; failed: boolean };
+
+/** Who worked on a finished answer, for its footer: each agent called, with its last attempt's time or error. */
+export function crew(run: RunView): CrewMember[] {
+  return run.called.map((agent) => {
+    const end = run.attempts[agent]?.at(-1)?.end;
+    if (end?.type === "error") return { agent, meta: errorLabel(end.code), failed: true };
+    return { agent, meta: end?.duration_ms != null ? seconds(end.duration_ms / 1000) : "", failed: false };
+  });
+}
+
+const errorLabel = (code?: string) =>
+  code === "timeout" ? "délai dépassé" : code?.startsWith("api_") ? `erreur ${code.slice(4)}` : code === "network" ? "erreur réseau" : "erreur";
+
 function statusText(outcome: Outcome, current: StreamEvent | null, fatal: string | undefined) {
   if (outcome === "stopped") return "Arrêté par vous";
   if (outcome === "done") return "Terminé";

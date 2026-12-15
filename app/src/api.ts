@@ -1,98 +1,74 @@
 export type ChurnRetentionAIAgentsRow = Record<string, string | number | boolean | null | undefined>;
 
-export type BusinessType =
-  | "kpi"
-  | "customer_ranking"
-  | "customer_profile"
-  | "customer_not_found"
-  | "risk_explanation"
-  | "retention_strategy"
-  | "visualization"
-  | "email_draft"
-  | "data_table"
-  | "data_count"
-  | "data_query"
-  | "text"
-  | "combination";
+export type Row = ChurnRetentionAIAgentsRow;
 
-export type ActivityItem = {
-  id: string;
-  agent: string;
-  tool?: string;
-  business_label: string;
-  status: "pending" | "running" | "completed" | "failed" | "skipped";
-  summary: string;
-  started_at?: string;
-  completed_at?: string;
-  duration_ms?: number;
-  details?: Record<string, unknown>;
-  sources?: Array<Record<string, unknown>>;
-  error?: string;
-};
+/** Data attached to an answer exactly as the agents' tools returned it. */
+export type Attachment =
+  | { kind: "table"; title: string; data: Row[] }
+  | { kind: "chart"; title: string; data: { x: string; y: string; rows: Row[] } }
+  | { kind: "email_draft"; title: string; data: { subject: string; body: string; channel: string; requires_human_approval: boolean } }
+  | { kind: "sources"; title: string; data: Array<{ title: string; source: string }> }
+  | { kind: "profile"; title: string; data: Row };
 
-export type ChatResponse = {
-  agent_name: string;
+export type AgentAnswer = {
+  conversation_id: string;
   answer: string;
-  response_type: "text" | "table" | "plotly" | "email_draft" | "records";
-  business_type: BusinessType;
-  data: ChurnRetentionAIAgentsRow[] | ChurnRetentionAIAgentsRow | null;
-  figure: Record<string, unknown> | null;
-  metadata: Record<string, unknown> & { activity?: ActivityItem[] };
+  resolved: string | null;
+  attachments: Attachment[];
+  agents_used: string[];
+  partial: boolean;
+  state: Record<string, unknown>;
 };
-
-const API_BASE = import.meta.env.VITE_CHURN_RETENTION_AI_AGENTS_API_BASE_URL || "http://127.0.0.1:8000";
-
-export class ApiError extends Error {}
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE}${path}`, {
-      ...init,
-      headers: { "Content-Type": "application/json", ...init?.headers },
-    });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new ApiError("Le serveur ne répond pas. Vérifiez que l'API est lancée.");
-  }
-  const payload = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new ApiError(payload?.detail ? String(payload.detail) : `Le serveur a renvoyé une erreur (${response.status}).`);
-  }
-  return payload as T;
-}
-
-export function health() {
-  return request<{ status: string; service: string; version: string }>("/health");
-}
-
-export function chat(message: string, limit = 8, signal?: AbortSignal) {
-  return request<ChatResponse>("/chat", {
-    method: "POST",
-    body: JSON.stringify({ message, limit }),
-    signal,
-  });
-}
 
 export type AgentExchange =
   | { type: "call"; from: string; to: string; message: string; ts: number }
   | { type: "return"; from: string; to: string; message: string; duration_ms: number; ts: number };
 
-export type AgentEvent = AgentExchange | { type: "answer"; payload: ChatResponse } | { type: "error"; message: string };
+export type AgentStep =
+  | AgentExchange
+  | { type: "resolved"; text: string }
+  | { type: "thought"; agent: string; text: string }
+  | { type: "tool"; agent: string; tool: string; summary: string; duration_ms: number; ts: number };
+
+export type AgentEvent = AgentStep | { type: "answer"; payload: AgentAnswer } | { type: "error"; message: string };
+
+const API_BASE = import.meta.env.VITE_CHURN_RETENTION_AI_AGENTS_API_BASE_URL || "http://127.0.0.1:8000";
+
+export class ApiError extends Error {}
+
+const UNREACHABLE = "Le serveur ne répond pas. Vérifiez que l'API est lancée.";
+
+/** GET /health/ready: is the database up, and is there a Claude key for the agents? */
+export async function ready(signal?: AbortSignal): Promise<{ status: string; llm: "ok" | "missing_key" }> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}/health/ready`, { signal });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new ApiError(UNREACHABLE);
+  }
+  if (!response.ok) throw new ApiError(`Le serveur a renvoyé une erreur (${response.status}).`);
+  return response.json();
+}
 
 /** POST /chat/stream: server-sent events read with fetch (EventSource cannot POST). Resolves when the stream closes. */
-export async function chatStream(message: string, limit: number, onEvent: (event: AgentEvent) => void, signal?: AbortSignal) {
+export async function chatStream(
+  message: string,
+  conversationId: string | null,
+  onEvent: (event: AgentEvent) => void,
+  signal?: AbortSignal,
+) {
   let response: Response;
   try {
     response = await fetch(`${API_BASE}/chat/stream`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, limit }),
+      body: JSON.stringify({ message, conversation_id: conversationId }),
       signal,
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new ApiError("Le serveur ne répond pas. Vérifiez que l'API est lancée.");
+    throw new ApiError(UNREACHABLE);
   }
   if (!response.ok || !response.body) throw new ApiError(`Le serveur a renvoyé une erreur (${response.status}).`);
 
@@ -120,22 +96,13 @@ export async function transcribe(audio: Blob, signal?: AbortSignal): Promise<str
     response = await fetch(`${API_BASE}/audio/transcribe`, { method: "POST", body: form, signal });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new ApiError("Le serveur ne répond pas. Vérifiez que l'API est lancée.");
+    throw new ApiError(UNREACHABLE);
   }
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     throw new ApiError(payload?.detail ? String(payload.detail) : `La transcription a échoué (${response.status}).`);
   }
   return String(payload?.text ?? "").trim();
-}
-
-export function customerProfile(customerId: string, signal?: AbortSignal) {
-  return request<ChatResponse>(`/customers/${encodeURIComponent(customerId)}/profile`, { signal });
-}
-
-export function rowsFromResponse(payload: ChatResponse | null): ChurnRetentionAIAgentsRow[] {
-  if (!payload?.data) return [];
-  return Array.isArray(payload.data) ? payload.data : [payload.data];
 }
 
 export { API_BASE };

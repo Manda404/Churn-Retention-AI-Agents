@@ -9,14 +9,6 @@ const SEGMENTS: Record<string, string> = {
   LOW_ENGAGEMENT: "Peu engagé",
 };
 
-const PRODUCTS: Record<string, string> = {
-  HEALTH: "Santé",
-  HOME: "Habitation",
-  AUTO: "Auto",
-  LIFE: "Prévoyance",
-  NONE: "Sans produit principal",
-};
-
 const CHANNELS: Record<string, string> = {
   PHONE: "Téléphone",
   EMAIL: "Email",
@@ -45,27 +37,8 @@ function lookup(table: Record<string, string>, value: unknown) {
 }
 
 export const segmentLabel = (v: unknown) => lookup(SEGMENTS, v);
-export const productLabel = (v: unknown) => lookup(PRODUCTS, v);
 export const channelLabel = (v: unknown) => lookup(CHANNELS, v);
 export const actionLabel = (v: unknown) => lookup(ACTIONS, v);
-
-export type RiskBand = "low" | "medium" | "high" | "unknown";
-
-export function riskBand(value: unknown): RiskBand {
-  const band = String(value ?? "").toUpperCase();
-  if (band === "LOW") return "low";
-  if (band === "MEDIUM") return "medium";
-  if (band === "HIGH" || band === "VERY_HIGH") return "high";
-  return "unknown";
-}
-
-export const RISK_LABEL: Record<RiskBand, string> = { low: "Faible", medium: "Moyen", high: "Élevé", unknown: "Non estimé" };
-export const RISK_TEXT: Record<RiskBand, string> = {
-  low: "text-risk-low-text",
-  medium: "text-risk-medium-text",
-  high: "text-risk-high-text",
-  unknown: "text-muted",
-};
 
 export function priorityLabel(value: unknown) {
   const tier = String(value ?? "").toUpperCase();
@@ -84,6 +57,3 @@ export function regionLabel(value: unknown) {
     .replace("Bourgogne-Franche-Comte", "Bourgogne-Franche-Comté");
 }
 
-export function agencyCity(value: unknown) {
-  return String(value ?? "").replace(/^Agence\s+/, "");
-}

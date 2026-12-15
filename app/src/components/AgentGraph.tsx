@@ -1,56 +1,44 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-import type { AgentExchange } from "@/api";
+import type { AgentExchange, AgentStep } from "@/api";
 import { cn } from "@/lib/utils";
 
-type NodeMeta = { name: string; code: string; x: number; y: number; w: number; h: number; hub?: boolean; ghost?: boolean };
+type NodeMeta = { name: string; role: string; tools: string; x: number; y: number; w: number; h: number; hub?: boolean };
 
-// Fixed star layout from maquette V3 (centre x, centre y, size) on a 700 × 652 canvas. Keys are the backend node ids.
+// Star layout on a 700 × 600 canvas: you on top, the supervisor in the centre, the eight specialists on a ring
+// (clockwise from top right). Keys are the backend node ids.
 export const NODES: Record<string, NodeMeta> = {
-  user: { name: "Vous", code: "", x: 350, y: 26, w: 96, h: 34 },
-  SupervisorAgent: { name: "Superviseur", code: "SupervisorAgent", x: 350, y: 120, w: 200, h: 64, hub: true },
-  keyword_router: { name: "Routage mots-clés", code: "règles + regex", x: 105, y: 120, w: 176, h: 64 },
-  LLMRouter: { name: "Routeur LLM", code: "LLMRouter · Claude Haiku", x: 595, y: 120, w: 176, h: 64 },
-  RetentionCrewOrchestrator: { name: "Orchestrateur client", code: "RetentionCrewOrchestrator", x: 350, y: 312, w: 218, h: 66, hub: true },
-  CustomerProfileAgent: { name: "Profil client", code: "CustomerProfileAgent", x: 98, y: 262, w: 180, h: 64 },
-  ChurnPredictionAgent: { name: "Prédiction", code: "ChurnPredictionAgent", x: 98, y: 410, w: 180, h: 64 },
-  ExplainabilityAgent: { name: "Explication", code: "ExplainabilityAgent", x: 205, y: 530, w: 176, h: 64 },
-  StrategyRAGAgent: { name: "Stratégie RAG", code: "StrategyRAGAgent", x: 495, y: 530, w: 176, h: 64 },
-  RetentionAdvisorAgent: { name: "Conseil", code: "RetentionAdvisorAgent", x: 602, y: 410, w: 180, h: 64 },
-  EmailDraftingAgent: { name: "Email", code: "EmailDraftingAgent", x: 602, y: 262, w: 180, h: 64 },
-  OfferHistoryAgent: { name: "Historique offres", code: "agent à créer", x: 350, y: 614, w: 170, h: 60, ghost: true },
+  user: { name: "Vous", role: "", tools: "", x: 350, y: 26, w: 96, h: 34 },
+  SupervisorAgent: { name: "Superviseur", role: "Comprend la question, répartit le travail, rédige la réponse.", tools: "note_understanding · ask_*", x: 350, y: 320, w: 200, h: 66, hub: true },
+  DataAgent: { name: "Données", role: "Classe et retrouve les clients.", tools: "top_at_risk · top_priority · find_customers", x: 448, y: 108, w: 168, h: 64 },
+  ProfileAgent: { name: "Profil", role: "Lit la fiche d'un client.", tools: "get_profile", x: 586, y: 232, w: 168, h: 64 },
+  PredictionAgent: { name: "Prédiction", role: "Donne le score de churn.", tools: "get_churn_score", x: 586, y: 408, w: 168, h: 64 },
+  ExplanationAgent: { name: "Explication", role: "Explique un risque de départ.", tools: "global_drivers · customer_signals", x: 448, y: 532, w: 168, h: 64 },
+  StrategyAgent: { name: "Stratégie", role: "Cherche les stratégies documentées.", tools: "search_strategies", x: 252, y: 532, w: 168, h: 64 },
+  AdvisorAgent: { name: "Conseil", role: "Propose l'offre, le canal et le budget.", tools: "get_recommendation", x: 114, y: 408, w: 168, h: 64 },
+  EmailAgent: { name: "Email", role: "Rédige un brouillon à valider.", tools: "get_recommendation · save_draft", x: 114, y: 232, w: 168, h: 64 },
+  IndicatorsAgent: { name: "Indicateurs", role: "Calcule les KPI et les graphiques.", tools: "kpi · chart", x: 252, y: 108, w: 168, h: 64 },
 };
 
+export const SPECIALISTS = Object.keys(NODES).filter((id) => id !== "user" && id !== "SupervisorAgent");
+
 const WIDTH = 700;
-const HEIGHT = 652;
+const HEIGHT = 600;
 /** Below this the labels get too small to read: the canvas scrolls sideways instead. */
 const MIN_SCALE = 0.8;
-const ORCH = "RetentionCrewOrchestrator";
 const SUP = "SupervisorAgent";
 // [caller, callee]: the call lane runs caller → callee, the reply lane the other way.
-const LINKS: Array<[string, string]> = [
-  ["user", SUP],
-  [SUP, "keyword_router"],
-  [SUP, "LLMRouter"],
-  [SUP, ORCH],
-  [ORCH, "CustomerProfileAgent"],
-  [ORCH, "ChurnPredictionAgent"],
-  [ORCH, "ExplainabilityAgent"],
-  [ORCH, "StrategyRAGAgent"],
-  [ORCH, "RetentionAdvisorAgent"],
-  [ORCH, "EmailDraftingAgent"],
-  [ORCH, "OfferHistoryAgent"],
-  [SUP, "RetentionAdvisorAgent"],
-];
+const LINKS: Array<[string, string]> = [["user", SUP], ...SPECIALISTS.map((id): [string, string] => [SUP, id])];
 
 export const nodeName = (id: string) => NODES[id]?.name ?? id;
 
 export function formatMs(ms: number) {
   if (ms < 1) return "< 1 ms";
-  return `${ms.toLocaleString("fr-FR", { maximumFractionDigits: ms < 10 ? 1 : 0 })} ms`;
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  return `${(ms / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} s`;
 }
 
-type Tone = "work" | "reply" | "send" | "receive" | "done" | "coord" | "wait" | "off" | "ghost" | "ghostHot";
+type Tone = "work" | "reply" | "send" | "receive" | "done" | "coord" | "wait" | "off";
 
 const TONE: Record<Tone, { box: string; dot: string; text: string }> = {
   work: { box: "border-[1.5px] border-flow-call-strong bg-flow-call-bg halo-call", dot: "bg-flow-call-strong dot-live", text: "text-flow-call-text" },
@@ -61,23 +49,20 @@ const TONE: Record<Tone, { box: string; dot: string; text: string }> = {
   coord: { box: "border border-[#B9C3DA] bg-surface", dot: "bg-action", text: "text-action" },
   wait: { box: "border border-dashed border-[#CFC5B5] bg-paper-soft", dot: "border-[1.5px] border-[#A79C8B]", text: "text-muted" },
   off: { box: "border border-dashed border-[#DDD4C6] bg-paper-soft opacity-60", dot: "border-[1.5px] border-line-strong", text: "text-muted" },
-  ghost: { box: "border-[1.5px] border-dashed border-[#C2A988] bg-paper-soft opacity-80", dot: "border-[1.5px] border-dashed border-[#A88B62]", text: "text-muted" },
-  ghostHot: { box: "border-[1.5px] border-dashed border-[#B4532A] bg-[#FBEDE4]", dot: "border-[1.5px] border-dashed border-[#B4532A]", text: "text-[#9A3A14]" },
 };
 
 type Props = {
-  /** Every exchange received so far, in order. */
-  exchanges: AgentExchange[];
+  /** Every live step received so far (exchanges, thoughts, tool uses), in order. */
+  steps: AgentStep[];
   /** How many of them the replay has revealed. */
   shown: number;
   finished: boolean;
   streaming: boolean;
-  /** Last HTTP error seen from the LLM router in this session, e.g. "403". */
-  llmError: string | null;
-  missingHistory: boolean;
 };
 
-export function AgentGraph({ exchanges, shown, finished, streaming, llmError, missingHistory }: Props) {
+const isExchange = (step: AgentStep): step is AgentExchange => step.type === "call" || step.type === "return";
+
+export function AgentGraph({ steps, shown, finished, streaming }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   useLayoutEffect(() => {
@@ -88,20 +73,23 @@ export function AgentGraph({ exchanges, shown, finished, streaming, llmError, mi
     return () => observer.disconnect();
   }, []);
 
-  const current = !finished && shown >= 1 ? exchanges[shown - 1] : null;
-  const past = exchanges.slice(0, current ? shown - 1 : shown);
+  const step = !finished && shown >= 1 ? steps[shown - 1] : null;
+  const current = step && isExchange(step) ? step : null;
+  const past = steps.slice(0, step ? shown - 1 : shown).filter(isExchange);
+  const exchanges = steps.filter(isExchange);
   const inRun = new Set(exchanges.flatMap((e) => [e.from, e.to]));
+  const reached = new Set(steps.slice(0, shown).filter(isExchange).flatMap((e) => [e.from, e.to]));
   const same = (e: AgentExchange, from: string, to: string) => e.from === from && e.to === to;
 
   function nodeState(id: string, meta: NodeMeta): [Tone, string] {
-    if (meta.ghost) return missingHistory ? ["ghostHot", "Manque pour cette question"] : ["ghost", "Pas encore créé"];
-    if (!inRun.has(id)) {
-      if (streaming) return ["wait", "En attente"];
-      return ["off", id === "LLMRouter" && llmError ? `Non appelé · répond ${llmError} aujourd'hui` : "Non appelé"];
-    }
+    if (!inRun.has(id)) return streaming ? ["wait", "En attente"] : ["off", "Pas appelé"];
+    if (!reached.has(id)) return ["wait", "En attente"];
+    if (step?.type === "thought" && step.agent === id) return ["work", "Réfléchit…"];
+    if (step?.type === "tool" && step.agent === id) return ["work", `Utilise ${step.tool}`];
+    if (step?.type === "resolved" && id === SUP) return ["work", "A compris la question"];
     if (current) {
-      if (current.type === "call" && current.to === id) return ["work", meta.hub ? "Reçoit la demande" : "Travaille…"];
-      if (current.type === "return" && current.from === id) return ["reply", meta.hub ? "Renvoie le résultat" : "Renvoie sa réponse"];
+      if (current.type === "call" && current.to === id) return ["work", meta.hub ? "Reçoit la question" : "Travaille…"];
+      if (current.type === "return" && current.from === id) return ["reply", meta.hub ? "Rend la réponse" : "Renvoie sa réponse"];
       if (current.type === "call" && current.from === id) return ["send", "Délègue…"];
       if (current.type === "return" && current.to === id) return ["receive", "Reçoit la réponse"];
     }
@@ -111,13 +99,12 @@ export function AgentGraph({ exchanges, shown, finished, streaming, llmError, mi
       if (finished) return ["done", `Terminé${took}`];
       return past.some((e) => e.from === id || e.to === id) ? ["coord", "Coordonne"] : ["wait", "En attente"];
     }
-    return answered ? ["done", `A répondu${took}`] : ["wait", "En attente"];
+    return answered ? ["done", `A répondu${took}`] : ["work", "Travaille…"];
   }
 
   const lanes: Array<{ key: string; x1: number; y1: number; x2: number; y2: number; className: string; dash?: string; marker?: string }> = [];
   for (const [a, b] of LINKS) {
     const used = exchanges.some((e) => same(e, a, b) || same(e, b, a));
-    if (a === SUP && b === "RetentionAdvisorAgent" && !used) continue;
     const A = NODES[a];
     const B = NODES[b];
     const len = Math.hypot(B.x - A.x, B.y - A.y);
@@ -128,10 +115,6 @@ export function AgentGraph({ exchanges, shown, finished, streaming, llmError, mi
     const start = { x: pa.x + ux * 4, y: pa.y + uy * 4 };
     const end = { x: pb.x - ux * 4, y: pb.y - uy * 4 };
 
-    if (NODES[b].ghost) {
-      lanes.push({ key: `${a}-${b}`, x1: start.x, y1: start.y, x2: end.x, y2: end.y, className: "stroke-[#CDBFA9] [stroke-width:2]", dash: "4 4" });
-      continue;
-    }
     for (const [kind, from, to, offset] of [
       ["call", a, b, 4],
       ["return", b, a, -4],
@@ -204,6 +187,7 @@ export function AgentGraph({ exchanges, shown, finished, streaming, llmError, mi
               <div
                 key={id}
                 style={style}
+                title={meta.role}
                 className={cn("absolute flex flex-col justify-center gap-px rounded-xl px-[11px] py-1.5 leading-tight transition-colors duration-300", look.box)}
               >
                 <span className="flex min-w-0 items-center gap-[7px]">
@@ -211,7 +195,9 @@ export function AgentGraph({ exchanges, shown, finished, streaming, llmError, mi
                   <span className="truncate text-sm font-semibold">{meta.name}</span>
                 </span>
                 <span className={cn("truncate pl-4 text-xs", look.text)}>{status}</span>
-                <span className="truncate pl-4 font-mono text-[11px] text-muted">{meta.code}</span>
+                <span className="truncate pl-4 font-mono text-[11px] text-muted" title={meta.tools}>
+                  {meta.tools}
+                </span>
               </div>
             );
           })}

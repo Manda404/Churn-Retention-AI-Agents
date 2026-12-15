@@ -205,7 +205,7 @@ export function Workshop({ turn, layout, canDock, onLayout, onClose, focus, onFo
 
   if (docked) {
     return (
-      <aside aria-labelledby="workshop-title" className="fixed bottom-0 right-0 top-0 z-20 w-[640px] overflow-y-auto border-l border-line bg-surface shadow-[-10px_0_30px_rgba(31,29,26,.10)]">
+      <aside aria-labelledby="workshop-title" className="slide-in fixed bottom-0 right-0 top-0 z-20 w-[640px] overflow-y-auto border-l border-line bg-surface shadow-[-10px_0_30px_rgba(31,29,26,.10)]">
         {body}
       </aside>
     );
@@ -216,7 +216,7 @@ export function Workshop({ turn, layout, canDock, onLayout, onClose, focus, onFo
         role="dialog"
         aria-modal="true"
         aria-labelledby="workshop-title"
-        className="w-full max-w-[1180px] overflow-hidden rounded-[18px] bg-surface shadow-[0_24px_60px_rgba(31,29,26,.25)]"
+        className="zoom-in w-full max-w-[1180px] overflow-hidden rounded-[18px] bg-surface shadow-[0_24px_60px_rgba(31,29,26,.25)]"
         onClick={(event) => event.stopPropagation()}
       >
         {body}

@@ -3,8 +3,10 @@ import { AlertTriangle } from "lucide-react";
 
 import type { Attachment } from "@/api";
 import { Attachments } from "@/components/AnswerResult";
+import { IssueBox, ReliabilityBox, SourcedText } from "@/components/AnswerSources";
 import { Button } from "@/components/ui/button";
 import { nodeName } from "@/lib/agents";
+import { issue as issueOf } from "@/lib/answer";
 import { plainText } from "@/lib/customer";
 import { seconds, view, type Phase, type RunView, type StreamEvent } from "@/lib/run";
 import { cn } from "@/lib/utils";
@@ -17,13 +19,18 @@ export type TurnActions = {
   onStop: (turnId: number) => void;
   onEdit: (text: string) => void;
   /** Open the agents' workshop on this turn, optionally on one agent and one field of what it returned. */
-  onOpen: (turnId: number, focus?: { agent: string; field?: string; source?: number }) => void;
+  onOpen: (turnId: number, focus?: { agent: string; field?: string; tool?: string; source?: number }) => void;
 };
 
-type Props = TurnActions & { turns: Turn[]; openId: number | null; renderAnswer?: (turn: Turn, run: RunView) => ReactNode };
+type Props = TurnActions & {
+  turns: Turn[];
+  openId: number | null;
+  /** The passage picked in the open turn's answer, highlighted while the workshop shows its agent. */
+  openSource?: number | null;
+  renderAnswer?: (turn: Turn, run: RunView) => ReactNode };
 
 /** The conversation, in one column: each question, then the AI's live progress and its answer. */
-export function Conversation({ turns, openId, ...actions }: Props) {
+export function Conversation({ turns, openId, openSource = null, ...actions }: Props) {
   const last = useRef<HTMLLIElement>(null);
   const count = turns.length;
   useEffect(() => {
@@ -34,19 +41,30 @@ export function Conversation({ turns, openId, ...actions }: Props) {
     <ol aria-label="Conversation" className="flex flex-col gap-[18px]">
       {turns.map((turn, index) => (
         <li key={turn.id} ref={index === count - 1 ? last : undefined} className="flex scroll-mt-6 flex-col gap-[18px]">
-          <TurnView turn={turn} open={turn.id === openId} {...actions} />
+          <TurnView turn={turn} open={turn.id === openId} selected={turn.id === openId ? openSource : null} {...actions} />
         </li>
       ))}
     </ol>
   );
 }
 
-function TurnView({ turn, open, onAsk, onStop, onEdit, onOpen, renderAnswer }: TurnActions & { turn: Turn; open: boolean; renderAnswer?: Props["renderAnswer"] }) {
+function TurnView({
+  turn,
+  open,
+  selected,
+  onAsk,
+  onStop,
+  onEdit,
+  onOpen,
+  renderAnswer,
+}: TurnActions & { turn: Turn; open: boolean; selected: number | null; renderAnswer?: Props["renderAnswer"] }) {
   const run = useMemo(() => view(turn.events), [turn.events]);
   const running = run.outcome === "running";
   const elapsed = useElapsed(turn.startedAt, running, run.elapsed);
   const writing = run.phases.some((phase) => phase.id === "write");
   const showOpen = () => onOpen(turn.id);
+  const answer = run.answer;
+  const problem = issueOf(run);
 
   return (
     <>
@@ -71,8 +89,20 @@ function TurnView({ turn, open, onAsk, onStop, onEdit, onOpen, renderAnswer }: T
           {renderAnswer ? (
             renderAnswer(turn, run)
           ) : (
-            <AnswerBox run={run} onAsk={onAsk} />
+            <AnswerBox run={run} onAsk={onAsk}>
+              {answer?.text && answer.sources?.length ? (
+                <SourcedText
+                  text={answer.text}
+                  sources={answer.sources}
+                  reliability={answer.reliability ?? []}
+                  selected={selected}
+                  onPick={(source, index) => onOpen(turn.id, { agent: source.agent, field: source.field, tool: source.tool, source: index })}
+                />
+              ) : undefined}
+            </AnswerBox>
           )}
+          {answer && <ReliabilityBox rows={answer.reliability ?? []} />}
+          {problem && <IssueBox issue={problem} onRetry={() => onAsk(turn.question)} onShow={showOpen} />}
 
           {run.outcome === "stopped" && (
             <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 rounded-xl border border-[#DDD4C6] bg-[#F1ECE3] px-3.5 py-3">

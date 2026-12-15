@@ -9,7 +9,7 @@ import { seconds, view, type RunView, type StreamEvent } from "@/lib/run";
 import { cn } from "@/lib/utils";
 
 export type Layout = "panel" | "modal";
-export type Focus = { agent: string | null; field?: string; tool?: string };
+export type Focus = { agent: string | null; field?: string; tool?: string; source?: number };
 
 type Props = {
   turn: Turn;

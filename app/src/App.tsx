@@ -199,7 +199,7 @@ export default function App() {
           <main className={cn("flex flex-1 flex-col transition-[padding] duration-200", docked && "pr-[640px]")}>
             <div className="flex-1 px-4 pb-6 pt-7 sm:px-6">
               <div className="mx-auto w-full max-w-[820px]">
-                <Conversation turns={turns} openId={openId} onAsk={ask} onStop={stop} onEdit={edit} onOpen={open} />
+                <Conversation turns={turns} openId={openId} openSource={focus.source ?? null} onAsk={ask} onStop={stop} onEdit={edit} onOpen={open} />
               </div>
             </div>
             <div className="sticky bottom-0 border-t border-line bg-surface px-4 py-3 sm:px-6">

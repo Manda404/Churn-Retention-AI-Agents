@@ -7,8 +7,9 @@ from functools import lru_cache
 from typing import Annotated
 
 import uvicorn
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 
 from churn_retention_ai_agents.api.chat_service import AgentAPIService
 from churn_retention_ai_agents.api.schemas import (
@@ -17,6 +18,11 @@ from churn_retention_ai_agents.api.schemas import (
     RAGSearchRequest,
     ReadinessResponse,
     SQLRequest,
+)
+from churn_retention_ai_agents.api.transcription import (
+    MAX_AUDIO_BYTES,
+    TranscriptionError,
+    transcribe,
 )
 from churn_retention_ai_agents.config import load_churn_model_config
 from churn_retention_ai_agents.crews import RetentionCrewOrchestrator
@@ -104,6 +110,26 @@ def create_app() -> FastAPI:
         except Exception as exc:
             logger.exception("Chat request failed")
             raise HTTPException(status_code=400, detail="Churn Retention AI Agents could not process this chat request.") from exc
+
+    @app.post("/chat/stream")
+    def chat_stream(
+        request: ChatRequest,
+        service: AgentServiceDep,
+    ) -> StreamingResponse:
+        """Same as /chat, streamed as server-sent events: call/return per agent exchange, then answer."""
+        return StreamingResponse(
+            service.chat_stream(request.message, limit=request.limit),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @app.post("/audio/transcribe")
+    def audio_transcribe(audio: Annotated[UploadFile, File()]) -> dict[str, str]:
+        """Turn the advisor's spoken question into text (Whisper on Groq)."""
+        try:
+            return {"text": transcribe(audio.file.read(MAX_AUDIO_BYTES + 1), audio.filename or "", audio.content_type or "")}
+        except TranscriptionError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
 
     @app.get("/customers/{customer_id}/profile", response_model=ChatResponse)
     def customer_profile(

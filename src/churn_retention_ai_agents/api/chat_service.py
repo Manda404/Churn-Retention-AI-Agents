@@ -2,19 +2,28 @@
 
 from __future__ import annotations
 
+import json
+import queue
+import threading
+from collections.abc import Iterator
 from dataclasses import asdict, is_dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, cast
 
 import pandas as pd
+from fastapi.encoders import jsonable_encoder
 from plotly.graph_objects import Figure
 
 from churn_retention_ai_agents.agents import StrategyRAGAgent, SupervisorAgent
 from churn_retention_ai_agents.agents.activity import activity_item
 from churn_retention_ai_agents.agents.base import AgentResponse
+from churn_retention_ai_agents.api.schemas import ChatResponse
 from churn_retention_ai_agents.config import ChurnModelConfig
+from churn_retention_ai_agents.logging import get_logger
 from churn_retention_ai_agents.tools.sql_tool import SQLTool
+
+logger = get_logger(__name__)
 
 
 class AgentAPIService:
@@ -30,6 +39,26 @@ class AgentAPIService:
         """Run the supervisor and serialize its response for the frontend."""
         response = self.supervisor.answer(message, limit=limit)
         return serialize_agent_response(response)
+
+    def chat_stream(self, message: str, limit: int = 5) -> Iterator[str]:
+        """Yield the supervisor's call/return events as SSE lines, then the same answer as /chat."""
+        events: queue.Queue[dict[str, Any] | None] = queue.Queue()
+
+        def run() -> None:
+            try:
+                response = self.supervisor.answer(message, limit=limit, emit=events.put)
+                payload = jsonable_encoder(ChatResponse.model_validate(serialize_agent_response(response)))
+                events.put({"type": "answer", "payload": payload})
+            except Exception:
+                logger.exception("Streamed chat request failed")
+                events.put({"type": "error", "message": "Les agents n'ont pas pu traiter cette demande."})
+            finally:
+                events.put(None)
+
+        # The supervisor is synchronous: it runs in its own thread and the queue hands events to the response.
+        threading.Thread(target=run, daemon=True).start()
+        while (event := events.get()) is not None:
+            yield f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
 
     def customer_profile(self, customer_id: str) -> dict[str, Any]:
         """Return the current profile view for a single customer."""

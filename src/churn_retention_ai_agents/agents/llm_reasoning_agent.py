@@ -1,4 +1,4 @@
-"""LLM-backed business explanation writer for Churn Retention AI Agents."""
+"""LLM-backed business explanation writer for Churn Retention AI Agents (Claude Haiku)."""
 
 from __future__ import annotations
 
@@ -8,12 +8,20 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
 
+import anthropic
+from pydantic import BaseModel
+
+from churn_retention_ai_agents.agents.llm_router import DEFAULT_MODEL
 from churn_retention_ai_agents.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+class _ReasoningOutput(BaseModel):
+    answer: str
+    confidence: float
+    used_facts: list[str]
 
 
 @dataclass(frozen=True)
@@ -32,34 +40,25 @@ class LLMReasoningAgent:
         self,
         *,
         enabled: bool,
-        provider: str,
-        model: str,
+        model: str = DEFAULT_MODEL,
         api_key: str,
         timeout_seconds: float = 15.0,
-        base_url: str | None = None,
     ) -> None:
         self.enabled = enabled
-        self.provider = provider.lower().strip()
+        self.provider = "anthropic"
         self.model = model.strip()
         self.api_key = api_key.strip()
         self.timeout_seconds = timeout_seconds
-        self.base_url = (base_url or self._default_base_url(self.provider)).rstrip("/")
+        self._client: anthropic.Anthropic | None = None
 
     @classmethod
     def from_env(cls) -> LLMReasoningAgent:
-        provider = os.getenv("LLM_PROVIDER", "groq").lower().strip()
-        api_key_env = {
-            "groq": "GROQ_API_KEY",
-            "openai": "OPENAI_API_KEY",
-        }.get(provider, "GROQ_API_KEY")
         enabled = os.getenv("CHURN_RETENTION_AI_AGENTS_LLM_REASONING_ENABLED", "false").lower() in {"1", "true", "yes", "on"}
         return cls(
             enabled=enabled,
-            provider=provider,
-            model=os.getenv("LLM_MODEL", "llama-3.3-70b-versatile"),
-            api_key=os.getenv(api_key_env, ""),
+            model=os.getenv("LLM_MODEL", DEFAULT_MODEL),
+            api_key=os.getenv("ANTHROPIC_API_KEY", ""),
             timeout_seconds=float(os.getenv("LLM_TIMEOUT_SECONDS", "15")),
-            base_url=os.getenv("LLM_BASE_URL"),
         )
 
     def explain_customer_risk(
@@ -74,31 +73,9 @@ class LLMReasoningAgent:
         if not self.enabled:
             return None
         if not self.api_key:
-            logger.warning("LLM reasoning is enabled but no API key is configured.")
+            logger.warning("LLM reasoning is enabled but ANTHROPIC_API_KEY is not set.")
             return None
 
-        try:
-            payload = self._chat_payload(
-                question=question,
-                customer_id=customer_id,
-                deterministic_answer=deterministic_answer,
-                reasoning=reasoning,
-            )
-            response = self._post_json(f"{self.base_url}/chat/completions", payload)
-            content = response["choices"][0]["message"]["content"]
-            return self._parse_result(content)
-        except (KeyError, IndexError, ValueError, HTTPError, URLError, TimeoutError, OSError) as exc:
-            logger.warning("LLM reasoning failed; using deterministic explanation: %s", exc)
-            return None
-
-    def _chat_payload(
-        self,
-        *,
-        question: str,
-        customer_id: str,
-        deterministic_answer: str,
-        reasoning: dict[str, Any],
-    ) -> dict[str, Any]:
         evidence = {
             "customer_id": customer_id,
             "prediction": reasoning.get("prediction"),
@@ -110,62 +87,40 @@ class LLMReasoningAgent:
             else None,
             "fallback_answer": deterministic_answer,
         }
-        return {
-            "model": self.model,
-            "temperature": 0.2,
-            "response_format": {"type": "json_object"},
-            "messages": [
-                {
-                    "role": "system",
-                    "content": (
-                        "You are Churn Retention AI Agents's customer-risk reasoning agent for insurance retention. "
-                        "Write a concise business explanation in French using only the supplied evidence. "
-                        "Never say the customer will churn with certainty; speak in probabilities. "
-                        "Explain the churn probability, the strongest customer signals, how the global SHAP "
-                        "drivers help interpret the model, and the next retention action. "
-                        "If there is a consistency note, mention it as a data-quality/calibration point. "
-                        "Return only JSON with keys answer, confidence, used_facts."
-                    ),
-                },
-                {
-                    "role": "user",
-                    "content": json.dumps(_json_ready({"question": question, "evidence": evidence}), ensure_ascii=True),
-                },
-            ],
-        }
+        try:
+            if self._client is None:
+                self._client = anthropic.Anthropic(api_key=self.api_key, timeout=self.timeout_seconds, max_retries=1)
+            response = self._client.messages.parse(
+                model=self.model,
+                max_tokens=4096,
+                output_config={"effort": "low"},
+                system=_SYSTEM_PROMPT,
+                messages=[
+                    {
+                        "role": "user",
+                        "content": json.dumps(_json_ready({"question": question, "evidence": evidence}), ensure_ascii=False),
+                    }
+                ],
+                output_format=_ReasoningOutput,
+            )
+        except (anthropic.APIStatusError, anthropic.APIConnectionError) as exc:
+            logger.warning("LLM reasoning failed; using deterministic explanation: %s", exc)
+            return None
+        output = response.parsed_output
+        if response.stop_reason == "refusal" or output is None or not output.answer.strip():
+            return None
+        return LLMReasoningResult(answer=output.answer.strip(), confidence=output.confidence, used_facts=output.used_facts)
 
-    def _post_json(self, url: str, payload: dict[str, Any]) -> dict[str, Any]:
-        body = json.dumps(payload).encode("utf-8")
-        request = Request(
-            url,
-            data=body,
-            headers={
-                "Authorization": f"Bearer {self.api_key}",
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
-        with urlopen(request, timeout=self.timeout_seconds) as response:  # noqa: S310
-            return json.loads(response.read().decode("utf-8"))
 
-    @staticmethod
-    def _parse_result(content: str) -> LLMReasoningResult:
-        raw = json.loads(content)
-        answer = str(raw.get("answer", "")).strip()
-        if not answer:
-            raise ValueError("LLM reasoning returned an empty answer.")
-        used_facts = raw.get("used_facts", [])
-        return LLMReasoningResult(
-            answer=answer,
-            confidence=float(raw.get("confidence", 0.0) or 0.0),
-            used_facts=[str(item) for item in used_facts] if isinstance(used_facts, list) else [],
-        )
-
-    @staticmethod
-    def _default_base_url(provider: str) -> str:
-        if provider == "openai":
-            return "https://api.openai.com/v1"
-        return "https://api.groq.com/openai/v1"
+_SYSTEM_PROMPT = (
+    "You are the customer-risk reasoning agent of Churn Retention AI Agents, for insurance retention advisors. "
+    "Write a concise business explanation in French, with correct accents, using only the supplied evidence. "
+    "Never say the customer will churn with certainty; speak in probabilities. "
+    "Explain the churn probability, the strongest customer signals, how the global SHAP drivers help interpret "
+    "the model (they are not specific to this customer), and the next retention action. "
+    "If there is a consistency note, mention it as a data-quality or calibration point. "
+    "List in used_facts the evidence keys you relied on."
+)
 
 
 def _json_ready(value: Any) -> Any:

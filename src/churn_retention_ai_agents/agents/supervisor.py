@@ -10,6 +10,7 @@ from churn_retention_ai_agents.agents.base import AgentResponse
 from churn_retention_ai_agents.agents.customer_profile_agent import CustomerProfileAgent
 from churn_retention_ai_agents.agents.data_visualization_agent import DataVisualizationAgent
 from churn_retention_ai_agents.agents.email_drafting_agent import EmailDraftingAgent
+from churn_retention_ai_agents.agents.events import Emit, exchange
 from churn_retention_ai_agents.agents.explainability_agent import ExplainabilityAgent
 from churn_retention_ai_agents.agents.kpi_agent import KPIAgent
 from churn_retention_ai_agents.agents.llm_reasoning_agent import LLMReasoningAgent
@@ -21,6 +22,16 @@ from churn_retention_ai_agents.agents.strategy_rag_agent import StrategyRAGAgent
 from churn_retention_ai_agents.config import ChurnModelConfig
 from churn_retention_ai_agents.crews import RetentionCrewOrchestrator
 from churn_retention_ai_agents.schemas import IntentType, RoutingDecision
+
+
+# One-line task the supervisor hands to the orchestrator, shown in the live agent graph.
+_ORCHESTRATOR_TASK = {
+    IntentType.CUSTOMER_PROFILE: "charge le profil de",
+    IntentType.CHURN_PREDICTION: "évalue le risque de",
+    IntentType.CHURN_EXPLANATION: "explique le risque de",
+    IntentType.RETENTION_RECOMMENDATION: "recommande une action pour",
+    IntentType.EMAIL_DRAFT: "prépare un email pour",
+}
 
 
 class SupervisorAgent:
@@ -73,9 +84,15 @@ class SupervisorAgent:
             llm_reasoning_agent=self.llm_reasoning_agent,
         )
 
-    def answer(self, question: str, limit: int = 5) -> AgentResponse:
-        """Route a question to the safest supported workflow."""
-        decision = self.route(question)
+    def answer(self, question: str, limit: int = 5, emit: Emit | None = None) -> AgentResponse:
+        """Route a question to the safest supported workflow; `emit` receives live call/return events."""
+        with exchange(emit, "user", "SupervisorAgent", "question reçue") as reply:
+            response = self._answer(question, limit, emit)
+            reply["message"] = "réponse envoyée à l'écran"
+        return response
+
+    def _answer(self, question: str, limit: int, emit: Emit | None) -> AgentResponse:
+        decision = self.route(question, emit=emit)
         routing = decision.model_dump(mode="json")
         activity = [
             routing_activity("step_1", intent=decision.intent.value, mode=decision.mode)
@@ -87,7 +104,9 @@ class SupervisorAgent:
             and self._asks_for_retention_ranking(question.lower())
         ):
             try:
-                priority = self.retention_agent.top_clients(limit=limit)
+                with exchange(emit, "SupervisorAgent", "RetentionAdvisorAgent", f"top {limit} des clients à risque") as reply:
+                    priority = self.retention_agent.top_clients(limit=limit)
+                    reply["message"] = f"{priority.metadata.get('row_count', 0)} clients triés par priorité"
             except Exception:
                 activity.append(
                     activity_item(
@@ -148,7 +167,18 @@ class SupervisorAgent:
                     decision,
                     activity,
                 )
-            response = self.retention_crew.answer(question, limit=limit, routing_decision=decision)
+            with exchange(
+                emit,
+                "SupervisorAgent",
+                "RetentionCrewOrchestrator",
+                f"{_ORCHESTRATOR_TASK.get(decision.intent, 'analyse')} {decision.customer_id}",
+            ) as reply:
+                response = self.retention_crew.answer(question, limit=limit, routing_decision=decision, emit=emit)
+                reply["message"] = (
+                    "réponse partielle : une source est indisponible"
+                    if response.metadata.get("errors")
+                    else "réponse assemblée"
+                )
             response.metadata.setdefault("routing", routing)
             return response
 
@@ -246,14 +276,22 @@ class SupervisorAgent:
             ],
         )
 
-    def route(self, question: str) -> RoutingDecision:
+    def route(self, question: str, emit: Emit | None = None) -> RoutingDecision:
         """Return a typed route, using deterministic rules before optional LLM."""
-        customer_id = self._extract_customer_id(question)
-        deterministic = self._deterministic_decision(question, customer_id)
-        if deterministic.confidence >= 0.85:
+        with exchange(emit, "SupervisorAgent", "keyword_router", "quelle intention ?") as reply:
+            customer_id = self._extract_customer_id(question)
+            deterministic = self._deterministic_decision(question, customer_id)
+            reply["message"] = f"{deterministic.intent.name} · confiance {deterministic.confidence:.2f}".replace(".", ",")
+        if deterministic.confidence >= 0.85 or not getattr(self.llm_router, "enabled", True):
             return deterministic
 
-        route = self.llm_router.route(question)
+        with exchange(emit, "SupervisorAgent", "LLMRouter", "intention incertaine, peux-tu trancher ?") as reply:
+            route = self.llm_router.route(question)
+            if route is None:
+                error = getattr(self.llm_router, "last_error", None)
+                reply["message"] = f"indisponible ({error}) · mots-clés conservés" if error else "pas de réponse · mots-clés conservés"
+            else:
+                reply["message"] = f"{route.intent} · confiance {route.confidence:.2f}".replace(".", ",")
         if route is None:
             return deterministic
 

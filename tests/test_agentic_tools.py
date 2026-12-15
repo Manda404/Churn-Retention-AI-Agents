@@ -547,12 +547,7 @@ def test_supervisor_answers_churn_definition_without_data_tools() -> None:
 
 
 def test_llm_router_parses_supported_intent() -> None:
-    router = LLMRouter(
-        enabled=True,
-        provider="groq",
-        model="llama-3.3-70b-versatile",
-        api_key="test-key",
-    )
+    router = LLMRouter(enabled=True, api_key="test-key")
 
     route = router._parse_route(
         '{"intent": "visualization", "reason": "The user asks for a chart.", "confidence": 0.88}'
@@ -561,6 +556,36 @@ def test_llm_router_parses_supported_intent() -> None:
     assert route is not None
     assert route.intent == "visualization"
     assert route.confidence == 0.88
+
+
+def test_llm_router_without_anthropic_key_stays_in_demo_mode() -> None:
+    router = LLMRouter(enabled=True, api_key="")
+
+    assert router.route("Quels clients appeler ?") is None
+    assert router.last_error == "pas de clé API"
+
+
+def test_llm_router_reads_the_claude_structured_output() -> None:
+    from types import SimpleNamespace
+
+    from churn_retention_ai_agents.agents.llm_router import DEFAULT_MODEL, _RouteOutput
+
+    calls = []
+
+    class _Messages:
+        def parse(self, **kwargs):
+            calls.append(kwargs)
+            output = _RouteOutput(intent="retention", reason="ranking", confidence=0.9)
+            return SimpleNamespace(stop_reason="end_turn", parsed_output=output)
+
+    router = LLMRouter(enabled=True, api_key="test-key")
+    router._client = SimpleNamespace(messages=_Messages())
+
+    route = router.route("Qui dois-je appeler en premier ?")
+
+    assert route is not None and route.intent == "retention" and route.confidence == 0.9
+    assert calls[0]["model"] == DEFAULT_MODEL == "claude-haiku-5-5"
+    assert calls[0]["output_config"] == {"effort": "low"}
 
 
 def test_supervisor_routes_customer_id_question() -> None:

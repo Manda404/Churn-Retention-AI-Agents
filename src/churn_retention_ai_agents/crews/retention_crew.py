@@ -13,6 +13,7 @@ from churn_retention_ai_agents.agents.base import AgentResponse
 from churn_retention_ai_agents.agents.churn_prediction_agent import ChurnPredictionAgent
 from churn_retention_ai_agents.agents.customer_profile_agent import CustomerProfileAgent
 from churn_retention_ai_agents.agents.email_drafting_agent import EmailDraftingAgent
+from churn_retention_ai_agents.agents.events import Emit, exchange
 from churn_retention_ai_agents.agents.explainability_agent import ExplainabilityAgent
 from churn_retention_ai_agents.agents.llm_reasoning_agent import LLMReasoningAgent
 from churn_retention_ai_agents.agents.reasoning_orchestrator import ReasoningOrchestrator
@@ -29,6 +30,18 @@ from churn_retention_ai_agents.schemas import (
     SHAPExplanation,
     ToolExecutionTrace,
 )
+
+
+_ORCH = "RetentionCrewOrchestrator"
+# French one-liners for the live agent graph; the codes come from the retention recommendation table.
+_ACTION_LABELS = {
+    "RENEWAL_SAVE_CALL": "appel de sauvegarde avant renouvellement",
+    "LOYALTY_DISCOUNT_REVIEW": "revue d'une remise fidélité",
+    "SERVICE_RECOVERY_CALL": "appel de reprise de service",
+    "PAYMENT_PLAN_PROPOSAL": "proposition d'échéancier",
+    "DIGITAL_REENGAGEMENT": "relance digitale",
+    "PROACTIVE_RETENTION_CHECK": "point de rétention proactif",
+}
 
 
 class RetentionCrewOrchestrator:
@@ -63,8 +76,9 @@ class RetentionCrewOrchestrator:
         question: str,
         limit: int = 5,
         routing_decision: RoutingDecision | None = None,
+        emit: Emit | None = None,
     ) -> AgentResponse:
-        """Run a typed multi-agent analysis for a customer-specific request."""
+        """Run a typed multi-agent analysis for a customer-specific request; `emit` gets live events."""
         customer_id = routing_decision.customer_id if routing_decision else self.extract_customer_id(question)
         intent = routing_decision.intent if routing_decision else self.intent(question)
         context = AnalysisContext(
@@ -97,7 +111,9 @@ class RetentionCrewOrchestrator:
                 business_type="text",
             )
 
-        profile_response = self._run_profile(context, customer_id, activity)
+        with exchange(emit, _ORCH, "CustomerProfileAgent", "charge la fiche") as reply:
+            profile_response = self._run_profile(context, customer_id, activity)
+            reply["message"] = self._failed_reply(activity) or self._profile_reply(context.customer_profile)
         profile_frame = profile_response.data if isinstance(profile_response.data, pd.DataFrame) else pd.DataFrame()
         if profile_frame.empty:
             for agent, tool, label in [
@@ -139,22 +155,53 @@ class RetentionCrewOrchestrator:
             answer = self._profile_answer(customer_id, profile_frame.iloc[0])
             return self._response(context, answer, activity, data=profile_frame, business_type="customer_profile")
 
-        prediction_response = self._run_prediction(context, profile_frame, customer_id, activity)
+        with exchange(emit, _ORCH, "ChurnPredictionAgent", "quel score ?") as reply:
+            prediction_response = self._run_prediction(context, profile_frame, customer_id, activity)
+            prediction = context.churn_prediction
+            reply["message"] = self._failed_reply(activity) or (
+                f"{round(prediction.churn_probability * 100)} %, risque {prediction.risk_level}"
+                if prediction and prediction.churn_probability is not None
+                else "aucun score disponible"
+            )
 
         if intent in {
             IntentType.CHURN_EXPLANATION,
             IntentType.RETENTION_RECOMMENDATION,
             IntentType.EMAIL_DRAFT,
         }:
-            self._run_shap(context, profile_frame, customer_id, activity)
+            with exchange(emit, _ORCH, "ExplainabilityAgent", "quels facteurs de risque ?") as reply:
+                self._run_shap(context, profile_frame, customer_id, activity)
+                drivers = context.shap_explanation.top_positive_contributors if context.shap_explanation else []
+                labels = [str(d.get("label") or d.get("feature")) for d in drivers[:3] if isinstance(d, dict)]
+                reply["message"] = self._failed_reply(activity) or (
+                    f"{', '.join(labels)} (SHAP global)" if labels else "pas de facteurs disponibles (SHAP local absent)"
+                )
 
         if intent in {IntentType.RETENTION_RECOMMENDATION, IntentType.EMAIL_DRAFT}:
-            self._run_rag(context, question, limit, activity)
-            self._run_retention(context, profile_frame, activity)
+            with exchange(emit, _ORCH, "StrategyRAGAgent", "cherche des stratégies adaptées à ce profil") as reply:
+                self._run_rag(context, question, limit, activity)
+                titles = [
+                    str(doc.title).replace("Retention Strategy - ", "")
+                    for doc in context.retrieved_documents[:3]
+                    if doc.title
+                ]
+                reply["message"] = self._failed_reply(activity) or (
+                    f"{len(context.retrieved_documents)} documents : {', '.join(titles)}" if titles else "aucun document pertinent"
+                )
+            with exchange(emit, _ORCH, "RetentionAdvisorAgent", "que recommander ?") as reply:
+                self._run_retention(context, profile_frame, activity)
+                reply["message"] = self._advice_reply(profile_frame.iloc[0], context)
 
         email_data = None
         if intent == IntentType.EMAIL_DRAFT:
-            email_data = self._run_email(context, profile_frame, activity)
+            with exchange(emit, _ORCH, "EmailDraftingAgent", "rédige le brouillon") as reply:
+                email_data = self._run_email(context, profile_frame, activity)
+                subject = getattr(email_data, "subject", None)
+                reply["message"] = (
+                    f"brouillon « {subject} », à valider par un conseiller"
+                    if subject
+                    else "brouillon impossible : recommandation incomplète"
+                )
 
         context.mark_completed()
         answer = self._final_answer(context, prediction_response.answer)
@@ -164,6 +211,29 @@ class RetentionCrewOrchestrator:
         data: Any = email_data if intent == IntentType.EMAIL_DRAFT and email_data is not None else profile_frame
         business_type = "email_draft" if intent == IntentType.EMAIL_DRAFT and context.generated_email else "risk_explanation"
         return self._response(context, answer, activity, data=data, business_type=business_type)
+
+    @staticmethod
+    def _failed_reply(activity: list[dict[str, Any]]) -> str | None:
+        return "source indisponible" if activity and activity[-1].get("status") == "failed" else None
+
+    @staticmethod
+    def _profile_reply(profile: dict[str, Any] | None) -> str:
+        if not profile:
+            return "client introuvable"
+        parts = [str(profile.get(key)) for key in ("customer_segment", "region") if profile.get(key)]
+        renewal = profile.get("renewal_days_min")
+        if renewal is not None and not pd.isna(renewal):
+            parts.append(f"renouvellement dans {int(renewal)} j")
+        return ", ".join(parts) or "fiche chargée"
+
+    @staticmethod
+    def _advice_reply(row: pd.Series, context: AnalysisContext) -> str:
+        action = _ACTION_LABELS.get(str(row.get("recommended_action_type") or ""))
+        budget = re.search(r"max budget ([\d.]+)", str(row.get("recommended_offer") or ""))
+        if action:
+            return f"{action}, budget max {float(budget.group(1)):.0f} €" if budget else action
+        recommendation = context.retention_recommendation
+        return recommendation.recommended_action[:90] if recommendation else "à revoir par un conseiller"
 
     @staticmethod
     def extract_customer_id(question: str) -> str | None:

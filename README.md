@@ -291,10 +291,14 @@ Variables principales :
 
 ```text
 CHURN_RETENTION_AI_AGENTS_LLM_ENABLED=true
-LLM_PROVIDER=groq
-LLM_MODEL=llama-3.3-70b-versatile
-GROQ_API_KEY=...
+LLM_PROVIDER=anthropic
+LLM_MODEL=claude-haiku-5-5
+ANTHROPIC_API_KEY=...        # sans clé : mode démo, routage par mots-clés seulement
+GROQ_API_KEY=...             # micro : transcription de la voix (Whisper via Groq)
+GROQ_WHISPER_MODEL=whisper-large-v3-turbo
 ```
+
+Le LLM est Claude Haiku (`claude-haiku-5-5`), choisi pour son coût. Groq ne sert plus qu'à la transcription audio (`POST /audio/transcribe`).
 
 Le LLM ne remplace pas les guardrails du projet : il choisit le workflow à lancer, mais les requêtes SQL passent toujours par `SQLTool`, les KPI par `KPITool`, les recommandations par `RetentionTool`, et les visuels par `VisualizationTool`.
 

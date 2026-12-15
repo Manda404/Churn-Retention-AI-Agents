@@ -33,24 +33,6 @@ const ACTIONS: Record<string, string> = {
   PROACTIVE_RETENTION_CHECK: "Point de suivi proactif",
 };
 
-const STEPS: Record<string, string> = {
-  "Request Routing": "Demande comprise",
-  "Priority Customers": "File de priorité lue",
-  "Customer Data": "Profil client chargé",
-  "Churn Prediction": "Risque de départ calculé",
-  "Risk Explanation": "Facteurs de risque analysés",
-  "Retention Knowledge": "Fiches stratégie consultées",
-  "Retention Recommendation": "Action recommandée choisie",
-  "Email Generation": "Email rédigé",
-  "Retention Recommendations": "Recommandations consultées",
-  "Global Risk Explanation": "Facteurs globaux du modèle consultés",
-  "Final Explanation Drafting": "Explication rédigée",
-  "Database Query": "Données interrogées",
-  "Business KPI": "Indicateurs calculés",
-  "Business Visualization": "Graphique préparé",
-  "Capability Check": "Capacités vérifiées",
-};
-
 function readable(value: string) {
   const text = value.replaceAll("_", " ").toLowerCase();
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -66,7 +48,6 @@ export const segmentLabel = (v: unknown) => lookup(SEGMENTS, v);
 export const productLabel = (v: unknown) => lookup(PRODUCTS, v);
 export const channelLabel = (v: unknown) => lookup(CHANNELS, v);
 export const actionLabel = (v: unknown) => lookup(ACTIONS, v);
-export const stepLabel = (v: unknown) => (v ? STEPS[String(v)] ?? String(v) : "");
 
 export type RiskBand = "low" | "medium" | "high" | "unknown";
 

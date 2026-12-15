@@ -5,11 +5,10 @@ llm:
   provider_env: LLM_PROVIDER
   model_env: LLM_MODEL
   enabled_env: CHURN_RETENTION_AI_AGENTS_LLM_ENABLED
-  default_provider: groq
-  default_model: llama-3.3-70b-versatile
+  default_provider: anthropic
+  default_model: claude-haiku-5-5
   api_key_env_by_provider:
-    groq: GROQ_API_KEY
-    openai: OPENAI_API_KEY
+    anthropic: ANTHROPIC_API_KEY
   enabled: true
 
 database:

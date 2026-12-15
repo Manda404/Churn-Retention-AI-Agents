@@ -14,6 +14,19 @@ module.exports = {
         action: { DEFAULT: "#23408E", hover: "#1A3173" },
         ok: "#3E8E63",
         warn: { DEFAULT: "#8A4B00", bg: "#FBF0DC" },
+        // Live agent graph (maquette V3): amber = a call going out, green = a reply coming back.
+        flow: {
+          call: "#C9750F",
+          "call-strong": "#A86410",
+          "call-bg": "#FBEFDC",
+          "call-text": "#8A4F08",
+          reply: "#2F7550",
+          "reply-bg": "#E6F1E9",
+          trail: "#A9CBB3",
+          idle: "#DCD3C4",
+          unused: "#EDE7DC",
+        },
+        "paper-soft": "#FBF8F2",
         risk: {
           low: "#5B7DB1",
           "low-text": "#3F5F94",

@@ -13,11 +13,19 @@ import pandas as pd
 from fastapi.encoders import jsonable_encoder
 from plotly.graph_objects import Figure
 
+from churn_retention_ai_agents.agentic import (
+    ClaudeUnavailable,
+    ConversationStore,
+    Supervisor,
+    Toolbox,
+    build_specialists,
+)
 from churn_retention_ai_agents.agentic.core import json_ready as _json_ready
-from churn_retention_ai_agents.agents import StrategyRAGAgent, SupervisorAgent
+from churn_retention_ai_agents.agentic.core import make_client
+from churn_retention_ai_agents.agents import CustomerProfileAgent, StrategyRAGAgent
 from churn_retention_ai_agents.agents.activity import activity_item
 from churn_retention_ai_agents.agents.base import AgentResponse
-from churn_retention_ai_agents.api.schemas import ChatResponse
+from churn_retention_ai_agents.api.schemas import AgentAnswer
 from churn_retention_ai_agents.config import ChurnModelConfig
 from churn_retention_ai_agents.logging import get_logger
 from churn_retention_ai_agents.tools.sql_tool import SQLTool
@@ -25,32 +33,47 @@ from churn_retention_ai_agents.tools.sql_tool import SQLTool
 logger = get_logger(__name__)
 
 
-class AgentAPIService:
-    """Small application service wrapping Churn Retention AI Agents for HTTP usage."""
+NO_KEY_MESSAGE = "Clé Claude absente : les agents ne peuvent pas travailler."
+CLAUDE_DOWN_MESSAGE = "Claude ne répond pas pour le moment. Réessayez dans un instant."
+FAILED_MESSAGE = "Les agents n'ont pas pu traiter cette demande."
 
-    def __init__(self, config: ChurnModelConfig) -> None:
+
+class NoClaudeKey(RuntimeError):
+    """No Anthropic API key: there are no agents to run."""
+
+
+class AgentAPIService:
+    """Application service wrapping the agentic supervisor for HTTP usage."""
+
+    def __init__(self, config: ChurnModelConfig, client: Any = None, toolbox: Toolbox | None = None) -> None:
         self.config = config
-        self.supervisor = SupervisorAgent(config)
+        client = client if client is not None else make_client()
+        self.supervisor = (
+            Supervisor(client, build_specialists(toolbox or Toolbox.from_config(config))) if client is not None else None
+        )
+        self.conversations = ConversationStore()
+        self.customer_profile_agent = CustomerProfileAgent(config)
         self.rag_agent = StrategyRAGAgent()
         self.sql_tool = SQLTool(config)
 
-    def chat(self, message: str, limit: int = 5) -> dict[str, Any]:
-        """Run the supervisor and serialize its response for the frontend."""
-        response = self.supervisor.answer(message, limit=limit)
-        return serialize_agent_response(response)
+    def chat(self, message: str, conversation_id: str | None = None) -> dict[str, Any]:
+        """Run one conversation turn and return the AgentAnswer payload."""
+        return self._answer(message, conversation_id, emit=None)
 
-    def chat_stream(self, message: str, limit: int = 5) -> Iterator[str]:
-        """Yield the supervisor's call/return events as SSE lines, then the same answer as /chat."""
+    def chat_stream(self, message: str, conversation_id: str | None = None) -> Iterator[str]:
+        """Yield the agents' live events as SSE lines, then the answer (or one error event)."""
         events: queue.Queue[dict[str, Any] | None] = queue.Queue()
 
         def run() -> None:
             try:
-                response = self.supervisor.answer(message, limit=limit, emit=events.put)
-                payload = jsonable_encoder(ChatResponse.model_validate(serialize_agent_response(response)))
-                events.put({"type": "answer", "payload": payload})
+                events.put({"type": "answer", "payload": self._answer(message, conversation_id, emit=events.put)})
+            except NoClaudeKey:
+                events.put({"type": "error", "message": NO_KEY_MESSAGE})
+            except ClaudeUnavailable:
+                events.put({"type": "error", "message": CLAUDE_DOWN_MESSAGE})
             except Exception:
                 logger.exception("Streamed chat request failed")
-                events.put({"type": "error", "message": "Les agents n'ont pas pu traiter cette demande."})
+                events.put({"type": "error", "message": FAILED_MESSAGE})
             finally:
                 events.put(None)
 
@@ -59,9 +82,24 @@ class AgentAPIService:
         while (event := events.get()) is not None:
             yield f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
 
+    def _answer(self, message: str, conversation_id: str | None, emit: Any) -> dict[str, Any]:
+        if self.supervisor is None:
+            raise NoClaudeKey(NO_KEY_MESSAGE)
+        result = self.supervisor.answer(self.conversations.get(conversation_id), message, emit=emit)
+        payload = AgentAnswer(
+            conversation_id=result.conversation_id,
+            answer=result.answer,
+            resolved=result.resolved,
+            attachments=[asdict(attachment) for attachment in result.attachments],
+            agents_used=result.agents_used,
+            partial=result.partial,
+            state=result.state,
+        )
+        return _json_ready(jsonable_encoder(payload))
+
     def customer_profile(self, customer_id: str) -> dict[str, Any]:
         """Return the current profile view for a single customer."""
-        response = self.supervisor.customer_profile_agent.by_customer_id(customer_id)
+        response = self.customer_profile_agent.by_customer_id(customer_id)
         return serialize_agent_response(response)
 
     def rag_search(self, query: str, top_k: int = 5) -> dict[str, Any]:

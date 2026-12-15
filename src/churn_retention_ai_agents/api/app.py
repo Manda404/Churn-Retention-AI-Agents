@@ -11,8 +11,15 @@ from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
-from churn_retention_ai_agents.api.chat_service import AgentAPIService
+from churn_retention_ai_agents.agentic import ClaudeUnavailable
+from churn_retention_ai_agents.api.chat_service import (
+    CLAUDE_DOWN_MESSAGE,
+    NO_KEY_MESSAGE,
+    AgentAPIService,
+    NoClaudeKey,
+)
 from churn_retention_ai_agents.api.schemas import (
+    AgentAnswer,
     ChatRequest,
     ChatResponse,
     RAGSearchRequest,
@@ -25,7 +32,6 @@ from churn_retention_ai_agents.api.transcription import (
     transcribe,
 )
 from churn_retention_ai_agents.config import load_churn_model_config
-from churn_retention_ai_agents.crews import RetentionCrewOrchestrator
 from churn_retention_ai_agents.logging import get_logger
 from churn_retention_ai_agents.rag import StrategyDocumentLoader
 from churn_retention_ai_agents.tools.sql_tool import SQLTool
@@ -88,37 +94,41 @@ def create_app() -> FastAPI:
             database = "unavailable"
 
         rag_index = "ok" if StrategyDocumentLoader("data/docs/strategy_marketing").load() else "unavailable"
-        crewai = "ok" if RetentionCrewOrchestrator._crewai_available() else "unavailable"
+        llm = "ok" if os.getenv("ANTHROPIC_API_KEY", "").strip() else "missing_key"
         model_scoring_mode = "persisted"
-        status = "ready" if database == "ok" and rag_index == "ok" and crewai == "ok" else "degraded"
+        status = "ready" if database == "ok" and rag_index == "ok" and llm == "ok" else "degraded"
         return {
             "status": status,
             "database": database,
             "rag_index": rag_index,
-            "crewai": crewai,
+            "llm": llm,
             "model_scoring_mode": model_scoring_mode,
         }
 
-    @app.post("/chat", response_model=ChatResponse)
+    @app.post("/chat", response_model=AgentAnswer)
     def chat(
         request: ChatRequest,
         service: AgentServiceDep,
     ) -> dict:
-        """Run the supervisor agent for a natural-language message."""
+        """Run one conversation turn through the Claude supervisor."""
         try:
-            return service.chat(request.message, limit=request.limit)
+            return service.chat(request.message, request.conversation_id)
+        except NoClaudeKey as exc:
+            raise HTTPException(status_code=503, detail=NO_KEY_MESSAGE) from exc
+        except ClaudeUnavailable as exc:
+            raise HTTPException(status_code=503, detail=CLAUDE_DOWN_MESSAGE) from exc
         except Exception as exc:
             logger.exception("Chat request failed")
-            raise HTTPException(status_code=400, detail="Churn Retention AI Agents could not process this chat request.") from exc
+            raise HTTPException(status_code=400, detail="Les agents n'ont pas pu traiter cette demande.") from exc
 
     @app.post("/chat/stream")
     def chat_stream(
         request: ChatRequest,
         service: AgentServiceDep,
     ) -> StreamingResponse:
-        """Same as /chat, streamed as server-sent events: call/return per agent exchange, then answer."""
+        """Same as /chat, streamed as server-sent events: the agents' live events, then the answer."""
         return StreamingResponse(
-            service.chat_stream(request.message, limit=request.limit),
+            service.chat_stream(request.message, request.conversation_id),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )

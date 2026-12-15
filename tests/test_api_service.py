@@ -47,7 +47,7 @@ def test_readiness_endpoint_reports_dependency_status() -> None:
     assert payload["status"] in {"ready", "degraded"}
     assert payload["database"] in {"ok", "unavailable"}
     assert payload["rag_index"] in {"ok", "unavailable"}
-    assert payload["crewai"] in {"ok", "unavailable"}
+    assert payload["llm"] == "missing_key"  # pytest blanks ANTHROPIC_API_KEY
 
 
 def test_serialize_dataframe_response() -> None:

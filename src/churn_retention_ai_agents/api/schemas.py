@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 ResponseType = Literal["text", "table", "plotly", "email_draft", "records"]
 BusinessType = Literal[
@@ -25,10 +25,29 @@ BusinessType = Literal[
 
 
 class ChatRequest(BaseModel):
-    """Natural-language request sent by a business user."""
+    """A question from the advisor, within a conversation."""
 
-    message: str = Field(..., min_length=1)
-    limit: int = Field(default=5, ge=1, le=200)
+    message: str = Field(..., min_length=1, max_length=2000)
+    conversation_id: str | None = Field(default=None, max_length=64)
+
+    @field_validator("message")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("La question est vide.")
+        return value.strip()
+
+
+class AgentAnswer(BaseModel):
+    """The supervisor's answer, with tool data attached as-is."""
+
+    conversation_id: str
+    answer: str
+    resolved: str | None = None
+    attachments: list[dict[str, Any]] = Field(default_factory=list)
+    agents_used: list[str] = Field(default_factory=list)
+    partial: bool = False
+    state: dict[str, Any] = Field(default_factory=dict)
 
 
 class ChatResponse(BaseModel):
@@ -56,7 +75,7 @@ class ReadinessResponse(BaseModel):
     status: Literal["ready", "degraded"]
     database: Literal["ok", "unavailable"]
     rag_index: Literal["ok", "unavailable"]
-    crewai: Literal["ok", "unavailable"]
+    llm: Literal["ok", "missing_key"]
     model_scoring_mode: Literal["persisted", "live", "unavailable"]
 
 

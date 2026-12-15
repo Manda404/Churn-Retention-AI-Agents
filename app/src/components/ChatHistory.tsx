@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { History, Plus } from "lucide-react";
+import { History, Plus, Trash2 } from "lucide-react";
 
 import { title, type Chat } from "@/lib/chats";
 import { cn } from "@/lib/utils";
@@ -7,29 +7,68 @@ import { cn } from "@/lib/utils";
 const when = (time: number) => new Date(time).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const LOCKED = "Attends la fin de la réponse, ou arrête-la, pour changer de conversation.";
 
-/** The conversations to go back to, most recent first. */
-export function ChatList({ chats, currentId, locked, onPick }: { chats: Chat[]; currentId: string; locked: boolean; onPick: (id: string) => void }) {
+type ListProps = { chats: Chat[]; currentId: string; locked: boolean; onPick: (id: string) => void; onDelete: (id: string) => void };
+
+/** The conversations to go back to, most recent first; each can be deleted after a confirmation. */
+export function ChatList({ chats, currentId, locked, onPick, onDelete }: ListProps) {
+  const [confirming, setConfirming] = useState<string | null>(null);
   return (
     <ul className="flex flex-col gap-1">
       {chats.map((chat) => {
         const current = chat.id === currentId;
+        if (confirming === chat.id) {
+          return (
+            <li key={chat.id} role="alert" className="flex flex-wrap items-center gap-2 rounded-item border border-[#E2A49C] bg-[#FBE9E7] px-3 py-2">
+              <span className="min-w-0 flex-1 text-[15px] text-[#7A1F17]">
+                Supprimer « <span className="font-semibold">{title(chat)}</span> » ? Cette action est définitive.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirming(null);
+                  onDelete(chat.id);
+                }}
+                className="min-h-11 rounded-btn bg-[#B3261E] px-3.5 text-sm font-semibold text-white hover:bg-[#8F1E18]"
+              >
+                Oui, supprimer
+              </button>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setConfirming(null)}
+                className="min-h-11 rounded-btn border border-line-strong bg-surface px-3.5 text-sm hover:bg-paper-soft"
+              >
+                Annuler
+              </button>
+            </li>
+          );
+        }
+        // The conversation the agents are answering in cannot be deleted until they finish or are stopped.
+        const busy = locked && current;
         return (
-          <li key={chat.id}>
+          <li key={chat.id} className={cn("group flex items-center rounded-item hover:bg-paper-soft", current && "bg-paper-soft")}>
             <button
               type="button"
               onClick={() => onPick(chat.id)}
               disabled={locked && !current}
               aria-current={current ? "true" : undefined}
               title={locked && !current ? LOCKED : undefined}
-              className={cn(
-                "flex min-h-11 w-full flex-col items-start rounded-item px-3 py-2 text-left hover:bg-paper-soft disabled:cursor-not-allowed disabled:opacity-50",
-                current && "bg-paper-soft",
-              )}
+              className="flex min-h-11 min-w-0 flex-1 flex-col items-start px-3 py-2 text-left disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span className="line-clamp-1 text-[15px] font-semibold">{title(chat)}</span>
               <span className="tnum text-[13px] text-muted">
                 {when(chat.updatedAt)} · {chat.turns.length} question{chat.turns.length > 1 ? "s" : ""}
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(chat.id)}
+              disabled={busy}
+              aria-label={`Supprimer la conversation « ${title(chat)} »`}
+              title={busy ? "Attends la fin de la réponse, ou arrête-la, pour supprimer cette conversation." : "Supprimer"}
+              className="mr-1 flex h-11 w-11 flex-none items-center justify-center rounded-btn text-muted hover:bg-[#FBE9E7] hover:text-[#B3261E] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
             </button>
           </li>
         );
@@ -46,6 +85,7 @@ export function ChatMenu({
   canStart,
   onNew,
   onPick,
+  onDelete,
 }: {
   chats: Chat[];
   currentId: string;
@@ -53,6 +93,7 @@ export function ChatMenu({
   canStart: boolean;
   onNew: () => void;
   onPick: (id: string) => void;
+  onDelete: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -100,6 +141,7 @@ export function ChatMenu({
               onPick(id);
               setOpen(false);
             }}
+            onDelete={onDelete}
           />
         </div>
       )}

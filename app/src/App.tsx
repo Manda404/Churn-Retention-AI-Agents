@@ -199,6 +199,11 @@ export default function App() {
     setCurrentId(id);
     setOpenId(null);
   }, []);
+  // Deleting the open conversation goes back to the home page.
+  const deleteChat = useCallback((id: string) => {
+    setChats((all) => all.filter((chat) => chat.id !== id));
+    if (id === current.current) newChat();
+  }, [newChat]);
 
   const edit = useCallback((question: string) => {
     setInput(question);
@@ -229,7 +234,7 @@ export default function App() {
           </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-start-1 sm:row-start-1">
             {chats.length > 0 || turns.length > 0 ? (
-              <ChatMenu chats={recent} currentId={currentId} locked={busy} canStart={turns.length > 0} onNew={newChat} onPick={pickChat} />
+              <ChatMenu chats={recent} currentId={currentId} locked={busy} canStart={turns.length > 0} onNew={newChat} onPick={pickChat} onDelete={deleteChat} />
             ) : (
               <p className="text-[15px] text-muted first-letter:uppercase">{today}</p>
             )}
@@ -244,7 +249,7 @@ export default function App() {
         )}
 
         {!turns.length ? (
-          <Landing composer={composer} onAsk={ask} disabled={busy} chats={recent} currentId={currentId} onPick={pickChat} />
+          <Landing composer={composer} onAsk={ask} disabled={busy} chats={recent} currentId={currentId} onPick={pickChat} onDelete={deleteChat} />
         ) : (
           <main className={cn("flex flex-1 flex-col transition-[padding] duration-200", docked && "pr-[640px]")}>
             <div className="flex-1 px-4 pb-6 pt-7 sm:px-6">
@@ -296,9 +301,10 @@ type LandingProps = {
   chats: Chat[];
   currentId: string;
   onPick: (id: string) => void;
+  onDelete: (id: string) => void;
 };
 
-function Landing({ composer, onAsk, disabled, chats, currentId, onPick }: LandingProps) {
+function Landing({ composer, onAsk, disabled, chats, currentId, onPick, onDelete }: LandingProps) {
   return (
     <main className="flex flex-1 flex-col items-center px-5 pb-16 pt-[10vh]">
       <div className="flex w-full max-w-[920px] flex-col gap-7">
@@ -328,7 +334,7 @@ function Landing({ composer, onAsk, disabled, chats, currentId, onPick }: Landin
             <h2 id="recent" className="mb-2 text-sm font-semibold text-[#4A453E]">
               Reprendre une conversation
             </h2>
-            <ChatList chats={chats.slice(0, 5)} currentId={currentId} locked={disabled} onPick={onPick} />
+            <ChatList chats={chats.slice(0, 5)} currentId={currentId} locked={disabled} onPick={onPick} onDelete={onDelete} />
           </section>
         )}
         <section aria-labelledby="team" className="mt-6 border-t border-line pt-6">

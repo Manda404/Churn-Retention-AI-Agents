@@ -7,14 +7,13 @@ import queue
 import threading
 from collections.abc import Iterator
 from dataclasses import asdict, is_dataclass
-from datetime import date, datetime
-from decimal import Decimal
 from typing import Any, cast
 
 import pandas as pd
 from fastapi.encoders import jsonable_encoder
 from plotly.graph_objects import Figure
 
+from churn_retention_ai_agents.agentic.core import json_ready as _json_ready
 from churn_retention_ai_agents.agents import StrategyRAGAgent, SupervisorAgent
 from churn_retention_ai_agents.agents.activity import activity_item
 from churn_retention_ai_agents.agents.base import AgentResponse
@@ -142,27 +141,3 @@ def _dataframe_records(dataframe: pd.DataFrame) -> list[dict[str, Any]]:
     """Serialize DataFrame rows while preserving readable dates and decimals."""
     return [_json_ready(row) for row in dataframe.to_dict(orient="records")]
 
-
-def _json_ready(value: Any) -> Any:
-    """Recursively convert common Python objects to JSON-compatible values."""
-    if isinstance(value, dict):
-        return {str(key): _json_ready(item) for key, item in value.items()}
-    if isinstance(value, list | tuple):
-        return [_json_ready(item) for item in value]
-    if isinstance(value, datetime | date):
-        return value.isoformat()
-    if isinstance(value, Decimal):
-        return float(value)
-    if hasattr(value, "tolist"):
-        return _json_ready(value.tolist())
-    try:
-        if pd.isna(value):
-            return None
-    except (TypeError, ValueError):
-        pass
-    if hasattr(value, "item"):
-        try:
-            return _json_ready(value.item())
-        except ValueError:
-            return _json_ready(value.tolist()) if hasattr(value, "tolist") else str(value)
-    return value

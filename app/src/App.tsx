@@ -72,7 +72,8 @@ export default function App() {
   const turns = chats.find((chat) => chat.id === currentId)?.turns ?? [];
   const recent = [...chats].sort((a, b) => b.updatedAt - a.updatedAt);
   const [busy, setBusy] = useState(false);
-  const [input, setInput] = useState("");
+  // Loading the page never asks anything: the demo only fills in its question for the advisor to send.
+  const [input, setInput] = useState(demo ? DEMO_QUESTION : "");
   const [openId, setOpenId] = useState<number | null>(null);
   const [focus, setFocus] = useState<Focus>({ agent: null });
   const [layout, setLayout] = useState<Layout>(() => (localStorage.getItem(LAYOUT_KEY) === "modal" ? "modal" : "panel"));
@@ -193,13 +194,6 @@ export default function App() {
     setInput(question);
     field.current?.focus();
   }, []);
-
-  // The demo plays its scenario on arrival (a timer, so React's double mount in development starts it once).
-  useEffect(() => {
-    if (!demo) return;
-    const timer = setTimeout(() => ask(DEMO_QUESTION), 300);
-    return () => clearTimeout(timer);
-  }, [demo, ask]);
 
   const composer = (
     <Composer

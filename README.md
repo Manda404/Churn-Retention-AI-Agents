@@ -30,6 +30,10 @@ L'objectif n'est pas seulement de produire un score. L'objectif est d'aider un c
 
 ![La réponse avec ses sources et sa fiabilité, et l'atelier des agents ouvert sur le graphe des échanges](docs/assets/app-conversation-atelier.png)
 
+### En direct (mode démo)
+
+![Une question posée en mode démo : les agents travaillent en direct dans l'atelier, puis la réponse arrive avec ses sources](docs/assets/app-demo.gif)
+
 ## Présentation Du Projet
 
 Churn Retention AI Agents est une plateforme analytique et agentique pour la rétention client dans l'assurance. Elle simule un système d'information assurance complet, entraîne un modèle de prédiction du churn, explique les facteurs de risque avec SHAP, construit une file de clients prioritaires et expose le tout dans une interface web locale pilotée par une API FastAPI.

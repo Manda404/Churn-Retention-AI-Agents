@@ -15,11 +15,38 @@ import { cn } from "@/lib/utils";
 
 const NO_KEY_MESSAGE = "Clé Claude absente : les agents ne peuvent pas travailler.";
 const INTERRUPTED = "La réponse a été interrompue.";
+/** Ready-made questions, from one agent to the whole team. */
 const SUGGESTIONS = [
-  "Les 10 clients les plus à risque",
-  "Combien de clients avons-nous ?",
-  "Le churn par segment, en graphique",
-  "Quelles stratégies pour les clients sensibles au prix ?",
+  {
+    level: "Simple",
+    hint: "un agent",
+    questions: [
+      { text: "Combien de clients avons-nous ?", agents: "Données" },
+      { text: "Les 10 clients les plus à risque", agents: "Données" },
+    ],
+  },
+  {
+    level: "Intermédiaire",
+    hint: "un ou deux agents",
+    questions: [
+      { text: "Le taux de churn par segment, en graphique", agents: "Indicateurs" },
+      { text: "Pourquoi le client le plus à risque risque-t-il de partir ?", agents: "Données · Explication" },
+    ],
+  },
+  {
+    level: "Complète",
+    hint: "toute l'équipe",
+    questions: [
+      {
+        text: "Pour le client le plus à risque : sa fiche, son score, ce qui l'explique et l'action de rétention à lui proposer",
+        agents: "Données · Profil · Prédiction · Explication · Conseil",
+      },
+      {
+        text: "Quelles stratégies pour les clients sensibles au prix ? Applique-les au client le plus prioritaire et rédige-lui un email de rétention",
+        agents: "Stratégie · Données · Conseil · Email",
+      },
+    ],
+  },
 ];
 const DEMO_QUESTION = "Pourquoi la troisième risque de partir ?";
 
@@ -241,12 +268,12 @@ export default function App() {
         ) : (
           <main className={cn("flex flex-1 flex-col transition-[padding] duration-200", docked && "pr-[640px]")}>
             <div className="flex-1 px-4 pb-6 pt-7 sm:px-6">
-              <div className="mx-auto w-full max-w-[820px]">
+              <div className="mx-auto w-full max-w-[900px]">
                 <Conversation turns={turns} openId={openId} openSource={focus.source ?? null} onAsk={ask} onStop={stop} onEdit={edit} onOpen={open} />
               </div>
             </div>
             <div className="sticky bottom-0 border-t border-line bg-surface px-4 py-3 sm:px-6">
-              <div className="mx-auto max-w-[820px]">{composer}</div>
+              <div className="mx-auto max-w-[900px]">{composer}</div>
             </div>
           </main>
         )}
@@ -294,7 +321,7 @@ type LandingProps = {
 function Landing({ composer, onAsk, disabled, chats, currentId, onPick }: LandingProps) {
   return (
     <main className="flex flex-1 flex-col items-center px-5 pb-16 pt-[10vh]">
-      <div className="flex w-full max-w-[720px] flex-col gap-7">
+      <div className="flex w-full max-w-[920px] flex-col gap-7">
         <div className="text-center">
           <h1 className="text-balance font-serif text-[40px] font-normal leading-tight tracking-[-0.02em] sm:text-[48px]">Que veux-tu savoir aujourd'hui ?</h1>
           <p className="mx-auto mt-3 max-w-[52ch] text-[17px] text-muted">
@@ -302,19 +329,40 @@ function Landing({ composer, onAsk, disabled, chats, currentId, onPick }: Landin
           </p>
         </div>
         {composer}
-        <div className="flex flex-wrap justify-center gap-2">
-          {SUGGESTIONS.map((suggestion) => (
-            <button
-              key={suggestion}
-              type="button"
-              disabled={disabled}
-              onClick={() => onAsk(suggestion)}
-              className="min-h-11 rounded-full border border-[#D8CFC1] bg-surface px-4 text-[15px] transition-colors hover:border-line-strong hover:bg-paper-soft disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {suggestion}
-            </button>
+        <section aria-labelledby="examples" className="flex flex-col gap-3">
+          <h2 id="examples" className="sr-only">
+            Questions d'exemple, de la plus simple à la plus complète
+          </h2>
+          {SUGGESTIONS.map((group, index) => (
+            <div key={group.level} className="grid gap-x-4 gap-y-2 sm:grid-cols-[132px_1fr]">
+              <p className="flex items-baseline gap-2 pt-3 sm:flex-col sm:gap-0.5">
+                <span className="text-sm font-semibold text-ink">
+                  <span aria-hidden="true" className="mr-1.5 tracking-[2px] text-flow-call">
+                    {"●".repeat(index + 1)}
+                    <span className="text-line-strong">{"●".repeat(2 - index)}</span>
+                  </span>
+                  {group.level}
+                </span>
+                <span className="text-[13px] text-muted">{group.hint}</span>
+              </p>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {group.questions.map((question) => (
+                  <li key={question.text} className="flex">
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => onAsk(question.text)}
+                      className="flex min-h-11 w-full flex-col items-start gap-1 rounded-item border border-[#D8CFC1] bg-surface px-4 py-3 text-left transition-colors hover:border-line-strong hover:bg-paper-soft disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <span className="text-[15px] leading-snug">{question.text}</span>
+                      <span className="text-[12.5px] text-muted">{question.agents}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </div>
+        </section>
         {chats.length > 0 && (
           <section aria-labelledby="recent" className="mt-2 border-t border-line pt-6">
             <h2 id="recent" className="mb-2 text-sm font-semibold text-[#4A453E]">
@@ -381,7 +429,7 @@ function Composer({ inputRef, value, onChange, busy, landing, onSubmit, onStop }
           autoFocus={landing}
           className={cn(
             "min-w-0 flex-1 rounded-item border border-line-strong bg-paper px-4 text-[16px] placeholder:text-muted focus:border-action",
-            landing ? "min-h-[52px]" : "min-h-11",
+            landing ? "min-h-[60px] text-[17px]" : "min-h-12",
           )}
         />
         <VoiceButton

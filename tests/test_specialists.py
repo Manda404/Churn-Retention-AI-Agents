@@ -18,13 +18,10 @@ NODES = {
 }
 
 
-def _run(key: str, script: list, toolbox=None, customer_id: str | None = None, events: list | None = None):
+def _run(key: str, script: list, toolbox=None, customer_id: str | None = None):
     specialists = build_specialists(toolbox or make_toolbox())
     client = FakeClient(script)
-    result = run_specialist(
-        client, specialists[key], "consigne", customer_id, deadline=float("inf"),
-        emit=events.append if events is not None else None,
-    )
+    result = run_specialist(client, specialists[key], "consigne", customer_id, deadline=float("inf"))
     return result, client
 
 

@@ -48,6 +48,10 @@ class AgentAnswer(BaseModel):
     agents_used: list[str] = Field(default_factory=list)
     partial: bool = False
     state: dict[str, Any] = Field(default_factory=dict)
+    # Where each passage of `answer` comes from: {start, end, agent, field, tool}, positions in characters.
+    sources: list[dict[str, Any]] = Field(default_factory=list)
+    # How far each kind of information can be trusted: {agent, what, status, tool, note}.
+    reliability: list[dict[str, str]] = Field(default_factory=list)
 
 
 class ChatResponse(BaseModel):

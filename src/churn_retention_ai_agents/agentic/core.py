@@ -67,6 +67,7 @@ class LoopResult:
     text: str
     outputs: list[tuple[str, ToolOutput]]
     stopped: Literal["done", "max_turns", "deadline", "llm_error", "cancelled"]
+    error: str | None = None  # "timeout", "api_<status>", "network" or "error" when Claude failed
 
 
 def make_client() -> anthropic.Anthropic | None:
@@ -74,7 +75,7 @@ def make_client() -> anthropic.Anthropic | None:
     api_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
     if not api_key:
         return None
-    return anthropic.Anthropic(api_key=api_key, timeout=float(os.getenv("LLM_TIMEOUT_SECONDS", "15")), max_retries=1)
+    return anthropic.Anthropic(api_key=api_key, timeout=float(os.getenv("LLM_TIMEOUT_SECONDS", "15")), max_retries=0)
 
 
 def run_tool_loop(
@@ -86,11 +87,16 @@ def run_tool_loop(
     tools: list[Tool],
     max_turns: int,
     deadline: float,
-    emit: Emit | None,
+    on_text: Callable[[str], None] | None = None,
+    on_thought: Callable[[str], None] | None = None,
     clock: Callable[[], float] = time.monotonic,
     cancelled: Callable[[], bool] = lambda: False,
 ) -> LoopResult:
-    """Let Claude call `tools` for up to `max_turns` turns, emitting thought/tool events as it goes."""
+    """Let Claude call `tools` for up to `max_turns` turns.
+
+    Every call is streamed: `on_text` gets the text as it arrives, and a cancel or the deadline closes the call in
+    flight. Text written before a tool call goes to `on_thought` once the turn turns out to be a tool turn.
+    """
     by_name = {tool.name: tool for tool in tools}
     tool_specs = [{"name": t.name, "description": t.description, "input_schema": t.input_schema} for t in tools]
     outputs: list[tuple[str, ToolOutput]] = []
@@ -115,34 +121,37 @@ def run_tool_loop(
         if exhausted and tool_specs:
             request["tool_choice"] = {"type": "none"}
         try:
-            # A call never runs past the question's deadline (the client's own timeout is longer).
-            response = client.messages.create(**request, timeout=max(1.0, deadline - clock()))
+            # A call never runs past the deadline: the read timeout is capped, and the stream is checked as it arrives.
+            with client.messages.stream(**request, timeout=max(1.0, deadline - clock())) as stream:
+                for event in stream:
+                    if cancelled():
+                        return LoopResult("", outputs, "cancelled")  # leaving the block closes the HTTP call
+                    if clock() >= deadline:
+                        return LoopResult("", outputs, "deadline", "timeout")
+                    if on_text and event.type == "text":
+                        on_text(event.text)
+                response = stream.get_final_message()
         except Exception as exc:  # anthropic.APIError, timeouts, network: the caller decides what to say
             logger.warning("Claude call failed for %s: %s", agent, exc)
-            return LoopResult("", outputs, "llm_error")
+            return LoopResult("", outputs, "llm_error", error_code(exc))
+        if cancelled():
+            return LoopResult("", outputs, "cancelled")
+        if clock() >= deadline:
+            return LoopResult("", outputs, "deadline", "timeout")
 
         texts = [block.text for block in response.content if block.type == "text" and block.text.strip()]
         uses = [block for block in response.content if block.type == "tool_use"]
         if response.stop_reason != "tool_use" or not uses or exhausted:
             return LoopResult("\n".join(texts).strip(), outputs, "max_turns" if exhausted else "done")
 
-        if emit and texts:
-            emit({"type": "thought", "agent": agent, "text": "\n".join(texts).strip()})
+        if on_thought and texts:
+            on_thought("\n".join(texts).strip())
         results = []
         for use in uses:
-            output, duration_ms = _run_tool(by_name.get(use.name), use.name, use.input)
+            if cancelled():
+                return LoopResult("", outputs, "cancelled")
+            output = _run_tool(by_name.get(use.name), use.name, use.input)
             outputs.append((use.name, output))
-            if emit:
-                emit(
-                    {
-                        "type": "tool",
-                        "agent": agent,
-                        "tool": use.name,
-                        "summary": output.summary,
-                        "duration_ms": duration_ms,
-                        "ts": int(time.time() * 1000),
-                    }
-                )
             results.append(
                 {
                     "type": "tool_result",
@@ -156,8 +165,18 @@ def run_tool_loop(
         turns += 1
 
 
-def _run_tool(tool: Tool | None, name: str, arguments: Any) -> tuple[ToolOutput, float]:
-    start = time.perf_counter()
+def error_code(exc: Exception) -> str:
+    """Short, stable code for a failed Claude call."""
+    if isinstance(exc, anthropic.APITimeoutError):
+        return "timeout"
+    if isinstance(exc, anthropic.APIStatusError):
+        return f"api_{exc.status_code}"
+    if isinstance(exc, anthropic.APIConnectionError):
+        return "network"
+    return "error"
+
+
+def _run_tool(tool: Tool | None, name: str, arguments: Any) -> ToolOutput:
     if tool is None:
         output = ToolOutput({"erreur": f"outil inconnu : {name}"}, f"échec : outil inconnu {name}", is_error=True)
     else:
@@ -166,7 +185,7 @@ def _run_tool(tool: Tool | None, name: str, arguments: Any) -> tuple[ToolOutput,
         except Exception as exc:
             logger.warning("Tool %s failed: %s", name, exc)
             output = ToolOutput({"erreur": str(exc)}, f"échec : {exc}", is_error=True)
-    return output, round((time.perf_counter() - start) * 1000, 1)
+    return output
 
 
 def frame_rows(dataframe: pd.DataFrame) -> list[dict[str, Any]]:

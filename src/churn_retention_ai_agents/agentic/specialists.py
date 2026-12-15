@@ -10,14 +10,13 @@ import dataclasses
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 import pandas as pd
 
 from churn_retention_ai_agents.agentic.core import (
     Attachment,
-    Emit,
     Tool,
     ToolOutput,
     frame_rows,
@@ -116,6 +115,8 @@ class SpecialistResult:
     facts: list[dict[str, str]]
     attachments: list[Attachment]
     customers: list[dict[str, str]]
+    error: str | None = None  # why the specialist failed: "timeout", "api_<status>", "network", "error", "cancelled"
+    outputs: list[tuple[str, ToolOutput]] = field(default_factory=list)  # each tool's raw output, in call order
 
 
 def run_specialist(
@@ -125,7 +126,6 @@ def run_specialist(
     customer_id: str | None,
     *,
     deadline: float,
-    emit: Emit | None,
     max_turns: int = 4,
     clock: Callable[[], float] = time.monotonic,
     cancelled: Callable[[], bool] = lambda: False,
@@ -142,16 +142,21 @@ def run_specialist(
         tools=specialist.tools,
         max_turns=max_turns,
         deadline=deadline,
-        emit=emit,
         clock=clock,
         cancelled=cancelled,
     )
     facts = [{"tool": name, "summary": output.summary} for name, output in loop.outputs]
     attachments = [output.attachment for _, output in loop.outputs if output.attachment is not None]
-    if loop.stopped == "llm_error" and not loop.outputs:
-        return SpecialistResult(specialist.node, "indisponible", "indisponible : Claude n'a pas répondu", [], [], [])
+    if loop.stopped in {"llm_error", "deadline", "cancelled"} and not loop.outputs:
+        error = "cancelled" if loop.stopped == "cancelled" else loop.error or "error"
+        return SpecialistResult(specialist.node, "indisponible", f"indisponible : {UNAVAILABLE.get(error, 'échec')}", [], [], [], error)
     summary = loop.text or "; ".join(fact["summary"] for fact in facts) or "aucun résultat"
-    return SpecialistResult(specialist.node, "ok", summary, facts, attachments, _customers(attachments))
+    return SpecialistResult(
+        specialist.node, "ok", summary, facts, attachments, _customers(attachments), outputs=list(loop.outputs)
+    )
+
+
+UNAVAILABLE = {"timeout": "pas de réponse à temps", "cancelled": "demande arrêtée"}
 
 
 def build_specialists(toolbox: Toolbox) -> dict[str, Specialist]:

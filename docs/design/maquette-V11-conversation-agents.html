@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>V11 · Sources, fiabilité, panneau latéral</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&amp;family=Source+Sans+3:wght@400;600&amp;family=JetBrains+Mono:wght@400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F5F2EC}
+a{color:#23408E}a:hover{color:#152B66}
+.mono{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+.num{font-variant-numeric:tabular-nums}
+.serif{font-family:'Fraunces',Georgia,serif}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin 1s linear infinite;transform-origin:50% 50%}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.75)}}
+.live{animation:pulse 1.1s ease-in-out infinite}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(168,100,16,.30)}50%{box-shadow:0 0 0 7px rgba(168,100,16,0)}}
+.glow{animation:glow 1.4s ease-out infinite}
+@keyframes glowG{0%,100%{box-shadow:0 0 0 0 rgba(47,117,80,.30)}50%{box-shadow:0 0 0 7px rgba(47,117,80,0)}}
+.glowG{animation:glowG 1.4s ease-out infinite}
+@keyframes glowR{0%,100%{box-shadow:0 0 0 0 rgba(179,38,30,.35)}50%{box-shadow:0 0 0 8px rgba(179,38,30,0)}}
+.glowR{animation:glowR 1.2s ease-out infinite}
+@keyframes flowR{from{background-position:0 0}to{background-position:11px 0}}
+.fR{animation:flowR .45s linear infinite}
+@keyframes flowS{from{background-position:0 0}to{background-position:9px 0}}
+.fS{animation:flowS .4s linear infinite}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+.caret{animation:blink 1s step-end infinite}
+@keyframes chipIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+.chipIn{animation:chipIn .35s ease-out}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.sk{background:linear-gradient(90deg,#ECE5D9 0%,#F7F2EA 50%,#ECE5D9 100%);background-size:200% 100%;animation:shimmer 1.6s linear infinite;border-radius:6px}
+.trig{cursor:pointer}
+.nodeb{cursor:pointer}
+.nodeb:hover{filter:brightness(.98);box-shadow:0 2px 8px rgba(31,29,26,.10)}
+@keyframes stripe{from{background-position:0 0}to{background-position:17px 0}}
+.stripe{animation:stripe .6s linear infinite}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:14px}
+.trig:hover .hint{text-decoration:underline}
+@media (prefers-reduced-motion:reduce){.spin,.live,.glow,.glowG,.fR,.fS,.chipIn,.sk,.caret,.stripe,.glowR{animation:none}}
+</style>
+</helmet>
+<div style="position:relative;min-height:1160px;background:#F5F2EC;color:#1F1D1A;font-family:'Source Sans 3',sans-serif;display:flex;flex-direction:column">
+  <header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:14px 32px;border-bottom:1px solid #E4DDD1">
+    <span class="serif" style="font-size:18px;font-weight:600">Churn Retention <span style="font-weight:400;font-style:italic">AI Agents</span></span>
+    <button type="button" style="margin-left:auto;background:transparent;border:1px solid #D8CFC1;border-radius:8px;padding:9px 14px;font:inherit;font-size:14px;color:#1F1D1A">Nouvelle conversation</button>
+  </header>
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 32px;border-bottom:1px dashed #D8CFC1;background:#FBF8F2">
+    <span style="font-size:13px;font-weight:600;color:#6B655C;letter-spacing:.04em;text-transform:uppercase">Maquette · scénario</span>
+    <sc-for list="{{scenarios}}" as="z" hint-placeholder-count="4">
+      <button type="button" onClick="{{z.pick}}" aria-pressed="{{z.pressed}}" style="min-height:36px;padding:6px 12px;border-radius:999px;border:1px solid {{z.border}};background:{{z.bg}};color:{{z.fg}};font:inherit;font-size:14px;cursor:pointer">{{z.label}}</button>
+    </sc-for>
+    <span style="font-size:13px;color:#6B655C">Cliquer un scénario relance la question</span>
+    <span style="margin-left:auto;font-size:13px;color:#6B655C">Déroulé affiché en :</span>
+    <div role="group" aria-label="Affichage du déroulé" style="display:flex;padding:3px;border-radius:10px;background:#ECE5D9">
+      <button type="button" onClick="{{usePanel}}" aria-pressed="{{panelPressed}}" style="min-height:36px;padding:0 12px;border:0;border-radius:8px;font:inherit;font-size:14px;background:{{panelBg}};color:#1F1D1A">Panneau latéral</button>
+      <button type="button" onClick="{{useModal}}" aria-pressed="{{modalPressed}}" style="min-height:36px;padding:0 12px;border:0;border-radius:8px;font:inherit;font-size:14px;background:{{modalBg}};color:#1F1D1A">Pop-up</button>
+    </div>
+  </div>
+
+  <main style="flex:1;display:flex;justify-content:center;padding:28px 24px 24px;padding-right:{{mainPad}};transition:padding .25s ease">
+    <div style="width:100%;max-width:820px;display:flex;flex-direction:column;gap:18px">
+
+      <div style="align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+        <div style="background:#1F1D1A;color:#FFFDF9;border-radius:14px 14px 4px 14px;padding:11px 16px;font-size:16px">Donne-moi les 10 clients les plus à risque</div>
+      </div>
+
+      <div style="display:flex;gap:14px;align-items:flex-start">
+        <div style="position:relative;flex:none;width:44px;height:44px">
+          <div style="position:absolute;inset:4px;border-radius:50%;background:#1F1D1A;display:flex;align-items:center;justify-content:center">
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1.5c.6 3.6 2.9 5.9 6.5 6.5-3.6.6-5.9 2.9-6.5 6.5C8.4 10.9 6.1 8.6 2.5 8 6.1 7.4 8.4 5.1 9 1.5Z" fill="none" stroke="#FFFDF9" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+          </div>
+          <span style="position:absolute;right:0;bottom:0;width:16px;height:16px;border-radius:50%;background:#2F7550;border:2px solid #F5F2EC;display:flex;align-items:center;justify-content:center"><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="m1.5 4.7 2 2 4-4.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>
+        </div>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px">
+          <button type="button" class="trig" style="align-self:flex-start;display:flex;align-items:center;gap:8px;min-height:36px;background:transparent;border:0;padding:4px 0;font:inherit;font-size:14px;color:#2F7550">
+            <span style="font-weight:600">Terminé</span><span style="color:#6B655C">· 1 agent</span><span class="hint" style="color:#23408E">Voir le déroulé</span>
+          </button>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;row-gap:8px">
+            <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid #C9DCCD;background:#FFFDF9;font-size:13px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="6" fill="#2F7550"></circle><path d="m3.3 6.2 1.8 1.8 3.6-3.9" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg><span style="font-weight:600">Compréhension</span></span>
+            <span style="width:20px;height:2px;margin:0 2px;background:#A9CBB3"></span>
+            <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid #C9DCCD;background:#FFFDF9;font-size:13px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="6" fill="#2F7550"></circle><path d="m3.3 6.2 1.8 1.8 3.6-3.9" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg><span style="font-weight:600">Données</span><span class="mono" style="font-size:11px;color:#6B655C">top_at_risk</span></span>
+            <span style="width:20px;height:2px;margin:0 2px;background:#A9CBB3"></span>
+            <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid #C9DCCD;background:#FFFDF9;font-size:13px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="6" fill="#2F7550"></circle><path d="m3.3 6.2 1.8 1.8 3.6-3.9" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg><span style="font-weight:600">Rédaction</span></span>
+          </div>
+          <div style="background:#FFFDF9;border:1px solid #E4DDD1;border-radius:14px;padding:16px 18px;font-size:16px;line-height:1.55">
+            <p style="margin:0">Les dix clients les plus à risque sont tous en risque moyen et sensibles au prix. En tête : Pénélope Reynaud (22,8 %), Laure Baudry (22,2 %) et Aurélie Chauveau (22,1 %).</p>
+            <div style="margin-top:12px;border:1px solid #E4DDD1;border-radius:10px;overflow:hidden;font-size:14px">
+              <div style="display:grid;grid-template-columns:28px minmax(0,1fr) 70px minmax(0,1fr);gap:10px;padding:8px 12px;background:#F8F4EE;color:#6B655C"><span>#</span><span>Client</span><span>Risque</span><span>Région</span></div>
+              <div style="display:grid;grid-template-columns:28px minmax(0,1fr) 70px minmax(0,1fr);gap:10px;padding:8px 12px;border-top:1px solid #EFE9DF"><span>1</span><a href="#">Pénélope Reynaud</a><span class="num">22,8 %</span><span>Auvergne-Rhône-Alpes</span></div>
+              <div style="display:grid;grid-template-columns:28px minmax(0,1fr) 70px minmax(0,1fr);gap:10px;padding:8px 12px;border-top:1px solid #EFE9DF"><span>2</span><a href="#">Laure Baudry</a><span class="num">22,2 %</span><span>Hauts-de-France</span></div>
+              <div style="display:grid;grid-template-columns:28px minmax(0,1fr) 70px minmax(0,1fr);gap:10px;padding:8px 12px;border-top:1px solid #EFE9DF"><span>3</span><a href="#">Aurélie Chauveau</a><span class="num">22,1 %</span><span>Île-de-France</span></div>
+              <div style="padding:8px 12px;border-top:1px solid #EFE9DF;color:#6B655C">+ 7 autres lignes</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end;gap:4px;margin-top:6px">
+        <div style="background:#1F1D1A;color:#FFFDF9;border-radius:14px 14px 4px 14px;padding:11px 16px;font-size:16px">Pourquoi la troisième risque de partir ?</div>
+        <div style="font-size:13px;color:#6B655C">compris : <span style="color:#1F1D1A;font-weight:600">la troisième = Aurélie Chauveau (CUST_00005688)</span></div>
+      </div>
+
+      <div style="display:flex;gap:14px;align-items:flex-start">
+        <button type="button" class="trig" onClick="{{openModal}}" aria-label="Voir le déroulé des agents" style="position:relative;flex:none;width:44px;height:44px;padding:0;border:0;background:transparent">
+          <span style="position:absolute;inset:4px;border-radius:50%;background:#1F1D1A;display:flex;align-items:center;justify-content:center">
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1.5c.6 3.6 2.9 5.9 6.5 6.5-3.6.6-5.9 2.9-6.5 6.5C8.4 10.9 6.1 8.6 2.5 8 6.1 7.4 8.4 5.1 9 1.5Z" fill="none" stroke="#FFFDF9" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+          </span>
+          <sc-if value="{{running}}" hint-placeholder-val="{{ true }}">
+            <svg class="spin" width="44" height="44" viewBox="0 0 44 44" aria-hidden="true" style="position:absolute;inset:0"><circle cx="22" cy="22" r="20" fill="none" stroke="#E7DCCB" stroke-width="3"></circle><path d="M22 2a20 20 0 0 1 20 20" fill="none" stroke="#C9750F" stroke-width="3" stroke-linecap="round"></path></svg>
+          </sc-if>
+          <sc-if value="{{partialDone}}" hint-placeholder-val="{{ false }}">
+            <span style="position:absolute;right:0;bottom:0;width:16px;height:16px;border-radius:50%;background:#B3261E;border:2px solid #F5F2EC;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;line-height:1">!</span>
+          </sc-if>
+          <sc-if value="{{stopped}}" hint-placeholder-val="{{ false }}">
+            <span style="position:absolute;right:0;bottom:0;width:16px;height:16px;border-radius:50%;background:#6B655C;border:2px solid #F5F2EC;display:flex;align-items:center;justify-content:center;color:#fff"><svg width="7" height="7" viewBox="0 0 7 7" aria-hidden="true"><rect width="7" height="7" rx="1" fill="#fff"></rect></svg></span>
+          </sc-if>
+          <sc-if value="{{done}}" hint-placeholder-val="{{ false }}">
+            <span style="position:absolute;right:0;bottom:0;width:16px;height:16px;border-radius:50%;background:#2F7550;border:2px solid #F5F2EC;display:flex;align-items:center;justify-content:center"><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="m1.5 4.7 2 2 4-4.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>
+          </sc-if>
+        </button>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+          <button type="button" class="trig" onClick="{{openModal}}" style="align-self:flex-start;display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:44px;background:{{pillBg}};border:1px solid {{pillBorder}};border-radius:999px;padding:6px 14px 6px 12px;font:inherit;font-size:14px;color:#1F1D1A;text-align:left">
+            <sc-if value="{{running}}" hint-placeholder-val="{{ true }}"><span class="live" style="width:8px;height:8px;border-radius:50%;background:#C9750F"></span></sc-if>
+            <span style="font-weight:600;color:{{statusColor}}">{{statusText}}</span>
+            <span class="num" style="color:#6B655C">· {{counter}} · {{elapsed}}</span>
+            <span class="hint" style="color:#23408E">Voir le déroulé</span>
+          </button>
+          <sc-if value="{{running}}" hint-placeholder-val="{{ true }}">
+            <button type="button" onClick="{{stop}}" style="display:flex;align-items:center;gap:7px;min-height:44px;background:transparent;border:1px solid #C9C0B2;border-radius:999px;padding:6px 14px;font:inherit;font-size:14px;color:#1F1D1A"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="2" width="8" height="8" rx="1.5" fill="currentColor"></rect></svg>Arrêter</button>
+          </sc-if>
+          </div>
+
+          <div aria-label="Étapes des agents" role="list" style="display:flex;flex-wrap:wrap;align-items:center;row-gap:8px">
+            <sc-for list="{{frise}}" as="ch" hint-placeholder-count="3">
+              <span role="listitem" class="chipIn" style="display:inline-flex;align-items:center">
+                <sc-if value="{{ch.hasConn}}" hint-placeholder-val="{{ true }}"><span class="{{ch.connCls}}" aria-hidden="true" style="width:22px;height:2px;margin:0 3px;background:{{ch.connBg}}"></span></sc-if>
+                <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid {{ch.border}};background:{{ch.bg}};font-size:13px;color:#1F1D1A">
+                  <sc-if value="{{ch.run}}" hint-placeholder-val="{{ false }}"><svg class="spin" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="none" stroke="#E7DCCB" stroke-width="2"></circle><path d="M6 1.5a4.5 4.5 0 0 1 4.5 4.5" fill="none" stroke="#C9750F" stroke-width="2" stroke-linecap="round"></path></svg></sc-if>
+                  <sc-if value="{{ch.ok}}" hint-placeholder-val="{{ true }}"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="6" fill="#2F7550"></circle><path d="m3.3 6.2 1.8 1.8 3.6-3.9" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+                  <sc-if value="{{ch.err}}" hint-placeholder-val="{{ false }}"><span style="width:12px;height:12px;border-radius:50%;background:#B3261E;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:9px;font-weight:700;line-height:1" aria-hidden="true">!</span></sc-if>
+                  <sc-if value="{{ch.halt}}" hint-placeholder-val="{{ false }}"><span style="width:12px;height:12px;border-radius:50%;background:#8C8377;display:inline-flex;align-items:center;justify-content:center"><svg width="6" height="6" viewBox="0 0 6 6" aria-hidden="true"><rect width="6" height="6" rx="1" fill="#fff"></rect></svg></span></sc-if>
+                  <span style="font-weight:600">{{ch.label}}</span>
+                  <sc-if value="{{ch.hasTool}}" hint-placeholder-val="{{ false }}"><span class="mono" style="font-size:11px;color:#6B655C">{{ch.tool}}</span></sc-if>
+                  <span class="num" style="color:{{ch.sub}}">{{ch.meta}}</span>
+                </span>
+              </span>
+            </sc-for>
+          </div>
+
+          <sc-if value="{{showSkeleton}}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;flex-direction:column;gap:9px;padding:4px 2px" aria-hidden="true">
+              <div class="sk" style="height:14px;width:88%"></div>
+              <div class="sk" style="height:14px;width:70%"></div>
+            </div>
+          </sc-if>
+          <sc-if value="{{showAnswer}}" hint-placeholder-val="{{ true }}">
+            <div aria-busy="{{streamingAttr}}" style="background:#FFFDF9;border:1px solid #E4DDD1;border-radius:14px;padding:16px 18px;font-size:16px;line-height:1.55"><sc-for list="{{ansParts}}" as="p" hint-placeholder-count="7"><sc-if value="{{p.isRef}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{p.pick}}" title="{{p.title}}" aria-label="{{p.aria}}" style="display:inline;background:{{p.bg}};border:0;border-bottom:2px dotted {{p.c}};border-radius:3px;padding:0 2px;margin:0;font:inherit;color:inherit;line-height:inherit;cursor:pointer">{{p.text}}<sc-if value="{{p.warn}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;margin-left:3px;border-radius:50%;background:#C9750F;color:#fff;font-size:9px;font-weight:700;vertical-align:2px">!</span></sc-if></button></sc-if><sc-if value="{{p.isText}}" hint-placeholder-val="{{ true }}"><span>{{p.text}}</span></sc-if></sc-for><sc-if value="{{streaming}}" hint-placeholder-val="{{ true }}"><span class="caret" aria-hidden="true" style="display:inline-block;width:2px;height:1.1em;margin-left:2px;vertical-align:-3px;background:#C9750F"></span></sc-if></div>
+          </sc-if>
+          <sc-if value="{{showFiab}}" hint-placeholder-val="{{ false }}">
+            <section aria-label="Fiabilité de la réponse" style="border:1px solid #E4DDD1;border-radius:12px;background:#FFFDF9;padding:12px 16px;display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px">
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 2.5 3.5v4c0 3.3 2.3 5.9 5.5 7 3.2-1.1 5.5-3.7 5.5-7v-4L8 1.5Z" fill="none" stroke="#4A453E" stroke-width="1.4" stroke-linejoin="round"></path><path d="m5.6 8 1.7 1.7 3.2-3.4" fill="none" stroke="#4A453E" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                <span style="font-weight:600;font-size:15px">Fiabilité de la réponse</span>
+                <span style="margin-left:auto;font-size:13px;color:#6B655C">Cliquez sur un passage souligné pour voir l'agent qui l'a produit</span>
+              </div>
+              <sc-for list="{{fiab}}" as="fb" hint-placeholder-count="2">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:14px;padding-top:8px;border-top:1px solid #EFE9DF">
+                  <span style="width:9px;height:9px;border-radius:50%;background:{{fb.dot}}"></span>
+                  <span style="font-weight:600">{{fb.what}}</span>
+                  <span style="color:#6B655C">{{fb.src}}</span>
+                  <span style="margin-left:auto;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:{{fb.tagBg}};color:{{fb.tagFg}}">{{fb.tag}}</span>
+                  <sc-if value="{{fb.hasNote}}" hint-placeholder-val="{{ false }}"><span style="flex-basis:100%;padding-left:19px;color:#4A453E;font-size:13px;line-height:1.4">{{fb.note}}</span></sc-if>
+                </div>
+              </sc-for>
+            </section>
+          </sc-if>
+          <sc-if value="{{hasIssue}}" hint-placeholder-val="{{ false }}">
+            <div role="status" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:{{issueBg}};border:1px solid {{issueBorder}};border-radius:12px;padding:12px 14px;color:{{issueFg}}">
+              <span style="flex:1 1 300px;font-size:15px;line-height:1.45"><span style="font-weight:600">{{issueTitle}} : </span>{{issueText}}</span>
+              <sc-if value="{{hasIssueBtn}}" hint-placeholder-val="{{ false }}">
+                <button type="button" onClick="{{replay}}" style="min-height:44px;background:#1F1D1A;color:#FFFDF9;border:0;border-radius:8px;padding:0 14px;font:inherit;font-size:14px;font-weight:600">{{issueBtn}}</button>
+              </sc-if>
+              <button type="button" onClick="{{openModal}}" style="min-height:44px;background:transparent;color:#23408E;border:1px solid #C9C0B2;border-radius:8px;padding:0 14px;font:inherit;font-size:14px">Voir ce qui s'est passé</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{stopped}}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:#F1ECE3;border:1px solid #DDD4C6;border-radius:12px;padding:12px 14px">
+              <span style="flex:1 1 260px;font-size:15px;color:#3A3631">{{stoppedNote}}</span>
+              <button type="button" onClick="{{replay}}" style="min-height:44px;background:#1F1D1A;color:#FFFDF9;border:0;border-radius:8px;padding:0 14px;font:inherit;font-size:14px;font-weight:600">Relancer la demande</button>
+              <button type="button" style="min-height:44px;background:transparent;color:#23408E;border:1px solid #C9C0B2;border-radius:8px;padding:0 14px;font:inherit;font-size:14px">Modifier la question</button>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <form style="display:flex;justify-content:center;padding:12px 24px 20px;padding-right:{{mainPad}};transition:padding .25s ease;border-top:1px solid #E4DDD1;background:#F5F2EC">
+    <div style="width:100%;max-width:820px;display:flex;gap:10px;align-items:center">
+      <label for="ask-v11" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Votre question</label>
+      <input id="ask-v11" placeholder="Continue la conversation…" style="flex:1;min-width:0;background:#FFFDF9;border:1px solid #D8CFC1;border-radius:10px;color:#1F1D1A;padding:13px 14px;font:inherit;font-size:15px">
+      <button type="button" aria-label="Dicter" style="width:46px;height:46px;display:flex;align-items:center;justify-content:center;background:#FFFDF9;border:1px solid #D8CFC1;border-radius:10px;color:#1F1D1A"><svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><rect x="5" y="1" width="6" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"></rect><path d="M2 8a6 6 0 0 0 12 0M8 14v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg></button>
+      <sc-if value="{{running}}" hint-placeholder-val="{{ true }}">
+        <button type="button" onClick="{{stop}}" style="height:46px;display:flex;align-items:center;gap:8px;background:#FFFDF9;color:#1F1D1A;border:1.5px solid #1F1D1A;border-radius:10px;padding:0 16px;font:inherit;font-weight:600"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="2" width="8" height="8" rx="1.5" fill="currentColor"></rect></svg>Arrêter</button>
+      </sc-if>
+      <sc-if value="{{notRunning}}" hint-placeholder-val="{{ false }}">
+        <button type="button" onClick="{{replay}}" style="height:46px;background:#1F1D1A;color:#FFFDF9;border:0;border-radius:10px;padding:0 18px;font:inherit;font-weight:600">Demander</button>
+      </sc-if>
+    </div>
+  </form>
+
+  <sc-if value="{{modalOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;top:0;bottom:0;right:0;left:{{ov.left}};width:{{ov.w}};background:{{ov.bg}};display:flex;justify-content:center;align-items:flex-start;padding:{{ov.pad}};box-sizing:border-box;z-index:10;pointer-events:{{ov.pe}}">
+      <section role="dialog" aria-modal="{{ov.modal}}" aria-labelledby="atelier-title" style="width:100%;max-width:{{sec.mw}};height:{{sec.h}};background:#FFFDF9;border-radius:{{sec.r}};box-shadow:{{sec.sh}};border-left:{{sec.bl}};overflow:{{sec.ov}};display:flex;flex-direction:column;pointer-events:auto;box-sizing:border-box">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:18px 22px;border-bottom:1px solid #E4DDD1">
+          <h2 id="atelier-title" class="serif" style="margin:0;font-size:24px;font-weight:600">Atelier des agents</h2>
+          <span style="font-size:13px;padding:3px 10px;border-radius:999px;background:{{delegBg}};color:{{delegFg}}">{{delegations}}</span>
+          <span style="font-size:14px;color:#6B655C">« Pourquoi la troisième risque de partir ? »</span>
+          <div role="group" aria-label="Vue" style="margin-left:auto;display:flex;padding:3px;border-radius:10px;background:#ECE5D9">
+            <button type="button" onClick="{{showGraph}}" aria-pressed="{{graphPressed}}" style="min-height:38px;padding:0 14px;border:0;border-radius:8px;font:inherit;font-size:14px;background:{{graphBg}};color:#1F1D1A;box-shadow:{{graphSh}}">Graphe</button>
+            <button type="button" onClick="{{showTime}}" aria-pressed="{{timePressed}}" style="min-height:38px;padding:0 14px;border:0;border-radius:8px;font:inherit;font-size:14px;background:{{timeBg}};color:#1F1D1A;box-shadow:{{timeSh}}">Chronologie</button>
+          </div>
+          <button type="button" onClick="{{closeModal}}" aria-label="Fermer" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:transparent;border:1px solid #D8CFC1;border-radius:10px;color:#1F1D1A"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg></button>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;min-height:0">
+          <div style="flex:999 1 760px;min-width:0;border-right:1px solid #E4DDD1">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid #E4DDD1;background:{{banner.bg}}">
+              <span style="font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:{{banner.tagBg}};color:#FFFFFF">{{banner.tag}}</span>
+              <span style="font-weight:600;font-size:15px">{{banner.route}}</span>
+              <span style="font-size:15px;color:#3A3631">{{banner.msg}}</span>
+            </div>
+            <sc-if value="{{isGraph}}" hint-placeholder-val="{{ false }}">
+              <div>
+            <div style="overflow-x:auto">
+              <div style="position:relative;width:{{gW}}px;height:{{gH}}px;margin:6px auto">
+              <div style="position:absolute;left:0;top:0;width:760px;height:560px;transform:scale({{gS}});transform-origin:0 0">
+                <sc-for list="{{lines}}" as="l" hint-placeholder-count="18">
+                  <div class="{{l.cls}}" aria-hidden="true" style="position:absolute;left:{{l.left}}px;top:{{l.top}}px;width:{{l.width}}px;height:{{l.h}}px;margin-top:{{l.mt}}px;transform-origin:0 50%;transform:rotate({{l.rot}}deg);background:{{l.bg}};border-radius:2px"></div>
+                </sc-for>
+                <sc-for list="{{heads}}" as="hd" hint-placeholder-count="1">
+                  <div aria-hidden="true" style="position:absolute;left:{{hd.left}}px;top:{{hd.top}}px;width:0;height:0;border-left:11px solid {{hd.c}};border-top:6px solid transparent;border-bottom:6px solid transparent;transform-origin:11px 6px;transform:rotate({{hd.rot}}deg)"></div>
+                </sc-for>
+                <div style="position:absolute;left:332px;top:7px;width:96px;height:34px;border-radius:999px;background:#1F1D1A;color:#FFFDF9;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px">Vous</div>
+                <sc-for list="{{nodes}}" as="n" hint-placeholder-count="9">
+                  <button type="button" onClick="{{n.pick}}" aria-pressed="{{n.pressed}}" aria-label="Inspecter {{n.name}}" class="nodeb {{n.cls}}" style="position:absolute;left:{{n.left}}px;top:{{n.top}}px;width:{{n.w}}px;height:{{n.h}}px;box-sizing:border-box;border:{{n.border}};background:{{n.bg}};opacity:{{n.op}};border-radius:12px;padding:7px 11px;display:flex;flex-direction:column;justify-content:center;gap:1px;text-align:left;font:inherit;color:#1F1D1A;outline:{{n.ring}};outline-offset:3px">
+                    <span style="display:flex;align-items:center;gap:7px;min-width:0;width:100%">
+                      <span class="{{n.dotCls}}" style="width:9px;height:9px;border-radius:50%;flex:none;{{n.dot}}"></span>
+                      <span class="ell" style="font-weight:600;font-size:14px">{{n.name}}</span>
+                    </span>
+                    <span class="ell" style="display:block;width:100%;font-size:12px;color:{{n.sc}};padding-left:16px;box-sizing:border-box">{{n.status}}</span>
+                    <span class="ell mono" style="display:block;width:100%;font-size:11px;color:#6B655C;padding-left:16px;box-sizing:border-box">{{n.tool}}</span>
+                  </button>
+                </sc-for>
+              </div>
+              </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 18px 14px;border-top:1px solid #E4DDD1;font-size:13px;color:#6B655C">
+              <span style="display:flex;align-items:center;gap:6px"><span style="width:22px;height:3px;background:repeating-linear-gradient(to right,#C9750F 0 6px,rgba(0,0,0,0) 6px 11px)"></span>appel</span>
+              <span style="display:flex;align-items:center;gap:6px"><span style="width:22px;height:3px;background:repeating-linear-gradient(to right,#2F7550 0 6px,rgba(0,0,0,0) 6px 11px)"></span>réponse</span>
+              <span style="display:flex;align-items:center;gap:6px"><span style="width:22px;height:3px;background:repeating-linear-gradient(to right,#B3261E 0 6px,rgba(0,0,0,0) 6px 11px)"></span>erreur</span>
+              <span style="display:flex;align-items:center;gap:6px"><span style="width:22px;height:2px;background:#A9CBB3"></span>déjà fait</span>
+              <span>Cliquez sur un agent pour voir ce qu'il a reçu et renvoyé</span>
+              <span style="margin-left:auto">{{liveNote}}</span>
+            </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{isTime}}" hint-placeholder-val="{{ true }}">
+              <div style="padding:18px 22px 20px;display:flex;flex-direction:column;gap:22px;min-height:560px;box-sizing:border-box">
+                <section>
+                  <h3 style="margin:0 0 4px;font-size:15px;font-weight:600">Où passe le temps</h3>
+                  <sc-if value="{{showShare}}" hint-placeholder-val="{{ true }}">
+                    <div>
+                      <p style="margin:0 0 10px;font-size:14px;color:#4A453E">{{shareText}}</p>
+                      <div style="display:flex;height:16px;border-radius:8px;overflow:hidden;gap:2px" aria-hidden="true">
+                        <sc-for list="{{share}}" as="sh" hint-placeholder-count="4"><div style="width:{{sh.pct}}%;background:{{sh.c}}"></div></sc-for>
+                      </div>
+                      <ul style="list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px">
+                        <sc-for list="{{share}}" as="sh" hint-placeholder-count="4"><li style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:3px;background:{{sh.c}}"></span><span>{{sh.l}}</span><span class="num" style="font-weight:600">{{sh.v}}</span></li></sc-for>
+                      </ul>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{noShare}}" hint-placeholder-val="{{ false }}">
+                    <p style="margin:0;font-size:14px;color:#6B655C">Le bilan s'affiche quand la réponse est livrée.</p>
+                  </sc-if>
+                </section>
+
+                <section style="display:flex;flex-direction:column;gap:6px">
+                  <h3 style="margin:0 0 6px;font-size:15px;font-weight:600">Qui a travaillé, et quand</h3>
+                  <div style="position:relative">
+                    <div style="display:flex;align-items:flex-end;height:22px" aria-hidden="true">
+                      <div style="flex:0 0 170px"></div>
+                      <div style="position:relative;flex:1;height:22px">
+                        <sc-for list="{{ticks}}" as="tk" hint-placeholder-count="9"><span class="num" style="position:absolute;left:{{tk.p}}%;bottom:2px;transform:translateX(-50%);font-size:11px;color:#6B655C">{{tk.l}}</span></sc-for>
+                      </div>
+                    </div>
+                    <sc-for list="{{gantt}}" as="r" hint-placeholder-count="4">
+                      <div style="display:flex;align-items:center;min-height:48px;border-top:1px solid #EFE9DF">
+                        <button type="button" onClick="{{r.pick}}" aria-pressed="{{r.pressed}}" style="flex:0 0 170px;min-height:44px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;background:transparent;border:0;padding:0 10px 0 0;font:inherit;text-align:left;color:#1F1D1A;cursor:{{r.cursor}};opacity:{{r.op}}">
+                          <span style="display:flex;align-items:center;gap:7px;font-weight:600;font-size:14px;text-decoration:{{r.under}}"><span style="width:9px;height:9px;border-radius:50%;background:{{r.dot}}"></span>{{r.name}}</span>
+                          <span class="num" style="font-size:12px;color:#6B655C;padding-left:16px">{{r.meta}}</span>
+                        </button>
+                        <div style="position:relative;flex:1;height:48px;background:repeating-linear-gradient(to right,rgba(0,0,0,0) 0,rgba(0,0,0,0) calc(12.5% - 1px),#F1ECE3 calc(12.5% - 1px),#F1ECE3 12.5%)">
+                          <sc-for list="{{r.segs}}" as="g" hint-placeholder-count="1">
+                            <div class="{{g.cls}}" title="{{g.title}}" style="position:absolute;left:{{g.l}}%;width:{{g.w}}%;top:{{g.top}}px;height:{{g.h}}px;border-radius:5px;background:{{g.bg}};color:#FFFFFF;font-size:11px;line-height:{{g.h}}px;padding:0 6px;box-sizing:border-box;white-space:nowrap;overflow:hidden">{{g.label}}</div>
+                          </sc-for>
+                        </div>
+                      </div>
+                    </sc-for>
+                    <div aria-hidden="true" style="position:absolute;top:18px;bottom:0;left:calc(170px + (100% - 170px) * {{nowFrac}});width:2px;margin-left:-1px;background:#1F1D1A;opacity:.7"></div>
+                  </div>
+                  <div style="display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:#6B655C;margin-top:8px">
+                    <span style="display:flex;align-items:center;gap:6px"><span style="width:18px;height:8px;border-radius:3px;background:#23408E"></span>superviseur</span>
+                    <span style="display:flex;align-items:center;gap:6px"><span style="width:18px;height:8px;border-radius:3px;background:#2F7550"></span>agent, terminé</span>
+                    <span style="display:flex;align-items:center;gap:6px"><span style="width:18px;height:8px;border-radius:3px;background:#B3261E"></span>échec</span>
+                    <span style="display:flex;align-items:center;gap:6px"><span style="width:18px;height:8px;border-radius:3px;background:repeating-linear-gradient(45deg,#C9750F 0 6px,#E9B27A 6px 12px)"></span>en cours</span>
+                    <span style="display:flex;align-items:center;gap:6px"><span style="width:2px;height:12px;background:#1F1D1A"></span>maintenant</span>
+                    <span style="margin-left:auto">Cliquez sur un nom pour inspecter l'agent</span>
+                  </div>
+                </section>
+              </div>
+            </sc-if>
+          </div>
+
+          <div style="flex:1 1 300px;min-width:0;padding:16px 18px;display:flex;flex-direction:column;gap:12px;background:#FBF8F2">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="flex:1;font-size:13px;color:#6B655C">{{stepLabel}}</span>
+              <button type="button" aria-label="Étape précédente" onClick="{{prev}}" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:#FFFDF9;border:1px solid #D8CFC1;border-radius:8px;color:#1F1D1A"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+              <button type="button" aria-label="Étape suivante" onClick="{{next}}" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:#FFFDF9;border:1px solid #D8CFC1;border-radius:8px;color:#1F1D1A"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+              <button type="button" onClick="{{replay}}" style="height:44px;background:#1F1D1A;color:#FFFDF9;border:0;border-radius:8px;padding:0 12px;font:inherit;font-size:14px;font-weight:600">Rejouer</button>
+            </div>
+            <sc-if value="{{noSel}}" hint-placeholder-val="{{ true }}">
+              <div style="display:flex;flex-direction:column;gap:12px">
+            <h3 style="margin:4px 0 0;font-size:14px;font-weight:600;color:#4A453E">Journal <span style="font-weight:400;color:#6B655C">· le plus récent en haut</span></h3>
+            <ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;max-height:520px;overflow-y:auto">
+              <sc-for list="{{journal}}" as="e" hint-placeholder-count="5">
+                <li style="display:flex;gap:8px;font-size:13px;line-height:1.35;padding:7px 9px;border-radius:8px;background:{{e.rowBg}}">
+                  <span class="mono" style="flex:0 0 36px;color:#6B655C;font-size:12px">{{e.t}}</span>
+                  <span style="min-width:0;flex:1">
+                    <span style="display:flex;flex-wrap:wrap;align-items:center;gap:6px"><span style="font-weight:600">{{e.route}}</span><span style="font-size:11px;padding:1px 6px;border-radius:999px;background:{{e.kbg}};color:{{e.kfg}}">{{e.kind}}</span></span>
+                    <span style="display:block;color:#4A453E">{{e.msg}}</span>
+                  </span>
+                </li>
+              </sc-for>
+            </ol>
+              </div>
+            </sc-if>
+            <sc-if value="{{hasSel}}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column;gap:14px">
+                <button type="button" onClick="{{unpick}}" style="align-self:flex-start;min-height:36px;display:flex;align-items:center;gap:6px;background:transparent;border:0;padding:0;color:#23408E;font:inherit;font-size:14px"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M9 2 4 7l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>Retour au journal</button>
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:50%;flex:none;{{sel.dot}}"></span><h3 class="serif" style="margin:0;font-size:21px;font-weight:600">{{sel.name}}</h3></div>
+                  <p style="margin:4px 0 0;font-size:14px;line-height:1.4;color:#4A453E">{{sel.role}}</p>
+                </div>
+                <dl style="margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:12px;border:1px solid #E4DDD1;border-radius:10px;background:#FFFDF9">
+                  <div><dt style="font-size:12px;color:#6B655C">Statut</dt><dd style="margin:2px 0 0;font-size:14px;font-weight:600;color:{{sel.sc}}">{{sel.status}}</dd></div>
+                  <div><dt style="font-size:12px;color:#6B655C">Durée</dt><dd class="num" style="margin:2px 0 0;font-size:14px;font-weight:600">{{sel.dur}}</dd></div>
+                  <div><dt style="font-size:12px;color:#6B655C">Appelé par</dt><dd style="margin:2px 0 0;font-size:14px">{{sel.by}}</dd></div>
+                  <div><dt style="font-size:12px;color:#6B655C">Appelé à</dt><dd class="num" style="margin:2px 0 0;font-size:14px">{{sel.at}}</dd></div>
+                </dl>
+                <sc-if value="{{sel.called}}" hint-placeholder-val="{{ true }}">
+                  <div style="display:flex;flex-direction:column;gap:14px">
+                    <section>
+                      <h4 style="margin:0 0 6px;font-size:13px;font-weight:600;color:#8A4F08">Ce qu'il a reçu</h4>
+                      <div style="padding:10px 12px;border-radius:10px;background:#FBEFDC;font-size:14px;line-height:1.4">{{sel.inMsg}}<span class="mono" style="display:block;margin-top:4px;font-size:12px;color:#4A453E">{{sel.inParams}}</span></div>
+                    </section>
+                    <section>
+                      <h4 style="margin:0 0 6px;font-size:13px;font-weight:600;color:#4A453E">Outil appelé</h4>
+                      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><span class="mono" style="font-size:12px;padding:3px 8px;border-radius:6px;background:#EEF1F8;color:#23408E">{{sel.tool}}</span><span style="font-size:13px;color:#6B655C">{{sel.src}}</span></div>
+                    </section>
+                    <section>
+                      <h4 style="margin:0 0 6px;font-size:13px;font-weight:600;color:#2F7550">Ce qu'il a renvoyé</h4>
+                      <sc-if value="{{sel.hasOut}}" hint-placeholder-val="{{ true }}">
+                        <div style="display:flex;flex-direction:column;gap:9px;padding:10px 12px;border-radius:10px;background:#E6F1E9">
+                          <sc-for list="{{sel.out}}" as="o" hint-placeholder-count="3">
+                            <div>
+                              <div class="kv" style="background:{{o.hlBg}};border-radius:6px;padding:2px 4px;margin:0 -4px"><span>{{o.l}}</span><span class="num" style="font-weight:600">{{o.v}}</span></div>
+                              <sc-if value="{{o.hasBar}}" hint-placeholder-val="{{ false }}"><div style="height:5px;margin-top:4px;border-radius:3px;background:#C9DCCD"><div style="width:{{o.pct}}%;height:5px;border-radius:3px;background:#2F7550"></div></div></sc-if>
+                            </div>
+                          </sc-for>
+                        </div>
+                      </sc-if>
+                      <sc-if value="{{sel.failed}}" hint-placeholder-val="{{ false }}">
+                        <div style="padding:10px 12px;border-radius:10px;background:#FBE9E7;border:1px solid #E2A49C;font-size:14px;color:#7A1F17">Aucune réponse exploitable : {{sel.status}}.</div>
+                      </sc-if>
+                      <sc-if value="{{sel.noOut}}" hint-placeholder-val="{{ false }}">
+                        <div style="padding:10px 12px;border-radius:10px;border:1px dashed #CFC5B5;font-size:14px;color:#6B655C">Pas encore de réponse à cette étape.</div>
+                      </sc-if>
+                    </section>
+                    <sc-if value="{{sel.hasAttempts}}" hint-placeholder-val="{{ false }}">
+                      <section>
+                        <h4 style="margin:0 0 6px;font-size:13px;font-weight:600;color:#4A453E">Tentatives</h4>
+                        <ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px">
+                          <sc-for list="{{sel.attempts}}" as="at" hint-placeholder-count="2">
+                            <li style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;padding:8px 10px;border-radius:8px;background:{{at.bg}};font-size:14px"><span style="font-weight:600">{{at.n}}</span><span style="color:{{at.c}}">{{at.res}}</span><span class="num" style="margin-left:auto;color:#4A453E">{{at.dur}}</span></li>
+                          </sc-for>
+                        </ol>
+                      </section>
+                    </sc-if>
+                    <sc-if value="{{sel.hasNote}}" hint-placeholder-val="{{ false }}">
+                      <div style="font-size:13px;line-height:1.45;color:#7A3410;background:#FBEDE4;border:1px solid #F0CDB8;border-radius:10px;padding:10px 12px">{{sel.note}}</div>
+                    </sc-if>
+                    <sc-if value="{{sel.hasRaw}}" hint-placeholder-val="{{ false }}">
+                      <details style="font-size:13px">
+                        <summary style="cursor:pointer;color:#23408E;min-height:32px;display:flex;align-items:center">Réponse brute (format indicatif)</summary>
+                        <pre class="mono" style="margin:6px 0 0;padding:10px;border-radius:8px;background:#1F1D1A;color:#F5F2EC;font-size:12px;white-space:pre-wrap;word-break:break-word">{{sel.raw}}</pre>
+                      </details>
+                    </sc-if>
+                  </div>
+                </sc-if>
+                <sc-if value="{{sel.notCalled}}" hint-placeholder-val="{{ false }}">
+                  <div style="display:flex;flex-direction:column;gap:10px">
+                    <div style="padding:10px 12px;border-radius:10px;border:1px dashed #CFC5B5;font-size:14px;color:#4A453E">Pas appelé pour cette question : le superviseur n'en avait pas besoin.</div>
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><span style="font-size:13px;color:#6B655C">Ses outils :</span><span class="mono" style="font-size:12px;padding:3px 8px;border-radius:6px;background:#EEF1F8;color:#23408E">{{sel.tool}}</span></div>
+                  </div>
+                </sc-if>
+              </div>
+            </sc-if>
+          </div>
+        </div>
+      </section>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"startLayout":{"editor":"enum","options":["panel","modal"],"default":"panel"},"startHl":{"editor":"text","default":""},"startScenario":{"editor":"enum","options":["normal","retry","fail","timeout"],"default":"normal"},"startStep":{"editor":"int","default":0},"startOpen":{"editor":"boolean","default":false},"startView":{"editor":"enum","options":["graph","time"],"default":"graph"},"startAgent":{"editor":"enum","options":["","sup","pred","expl"],"default":""},"$preview":{"width":1440,"height":1160}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const sc = props.startScenario || "normal";
+    const N = this.data(sc).ev.length;
+    this.state = { sc: sc, step: props.startStep || N + 1, playing: false, open: !!props.startOpen, w: 999, stopped: false, sel: props.startAgent || null, view: props.startView || "graph", layout: props.startLayout || "panel", hl: props.startHl || null };
+    this.timer = null;
+    this.wt = null;
+  }
+  componentWillUnmount() { clearTimeout(this.timer); clearInterval(this.wt); }
+  data(key) {
+    const head = [
+      { f: "vous", t: "sup", k: "c", msg: "« Pourquoi la troisième risque de partir ? »", at: "0,0 s", pace: 800, status: "Le superviseur reçoit votre question…" },
+      { f: "sup", t: "sup", k: "s", msg: "comprend : la troisième = Aurélie Chauveau (CUST_00005688)", at: "0,1 s", pace: 1400, status: "Le superviseur comprend la question…" }
+    ];
+    const predOk = [
+      { f: "sup", t: "pred", k: "c", msg: "score de départ de CUST_00005688 ?", at: "1,2 s", pace: 900, status: "Appel de l'agent Prédiction…" },
+      { f: "pred", t: "sup", k: "r", msg: "22,1 %, risque moyen", at: "2,7 s", pace: 1300, status: "Prédiction a répondu" }
+    ];
+    const explFail1 = [
+      { f: "sup", t: "expl", k: "c", msg: "pourquoi ce score ?", at: "2,8 s", pace: 900, status: "Appel de l'agent Explication…" },
+      { f: "expl", t: "sup", k: "x", code: "Erreur 503", msg: "erreur 503 : service indisponible", at: "3,4 s", pace: 1600, status: "Explication a échoué (erreur 503)" },
+      { f: "sup", t: "sup", k: "s", msg: "relance Explication dans 1 s (tentative 2 sur 2)", at: "3,5 s", pace: 1300, status: "Nouvelle tentative dans 1 s…" },
+      { f: "sup", t: "expl", k: "c", msg: "pourquoi ce score ? (2e tentative)", at: "4,5 s", pace: 900, status: "Appel de l'agent Explication, 2e tentative…" }
+    ];
+    const WOK = "La troisième, Aurélie Chauveau, a une probabilité de départ de 22,1 %, classée en risque moyen. Son risque tient surtout à sa forte sensibilité au prix (score 0,72) et à une fidélité faible (score 0,25), en partie compensées par une forte sensibilité au service.";
+    const D = {
+      normal: {
+        label: "Tout va bien",
+        ev: head.concat(predOk, [
+          { f: "sup", t: "expl", k: "c", msg: "pourquoi ce score ?", at: "2,8 s", pace: 900, status: "Appel de l'agent Explication…" },
+          { f: "expl", t: "sup", k: "r", msg: "prix 0,72, fidélité 0,25, service fort", at: "6,4 s", pace: 2000, status: "Explication a répondu" },
+          { f: "sup", t: "sup", k: "s", msg: "rédige la réponse", at: "6,5 s", pace: 1300, status: "Le superviseur rédige la réponse…" },
+          { f: "sup", t: "vous", k: "r", msg: "réponse livrée", at: "7,7 s", pace: 1200, status: "Réponse livrée" }]),
+        rStep: 7, total: "7,7 s", totalN: 7.7, deleg: "2 délégations · 7,7 s", doneText: "Terminé", partial: false, counter: "2 agents",
+        words: WOK, issue: null,
+        ph: [{ label: "Compréhension", s: 2, e: 2, dur: "1,1 s" }, { label: "Prédiction", tool: "get_churn_score", s: 3, e: 4, dur: "1,5 s" }, { label: "Explication", tool: "global_drivers", s: 5, e: 6, dur: "3,6 s" }, { label: "Rédaction", s: 7, e: 7, dur: "1,2 s" }],
+        scale: 8, tick: 1,
+        seg: { sup: [["Lecture", 0, 0.1, 1, 2, "sup"], ["Réflexion", 0.1, 1.2, 2, 3, "sup"], ["Coordination", 1.2, 6.5, 3, 7, "wait"], ["Rédaction", 6.5, 7.7, 7, 9, "sup"]], pred: [["get_churn_score", 1.2, 2.7, 3, 4, "agent"]], expl: [["global_drivers", 2.8, 6.4, 5, 6, "agent"]] },
+        rows: { pred: "1,5 s", expl: "3,6 s" },
+        shareText: "L'agent Explication prend près de la moitié des 7,7 s.",
+        share: [["Explication", "3,6 s · 47 %", 47, "#2F7550"], ["Superviseur (réflexion + rédaction)", "2,3 s · 30 %", 30, "#23408E"], ["Prédiction", "1,5 s · 19 %", 19, "#7FB08F"], ["Échanges entre agents", "0,3 s · 4 %", 4, "#CFC5B5"]],
+        agd: { pred: "1,5 s", expl: "3,6 s" }, attempts: {}
+      },
+      retry: {
+        label: "Nouvelle tentative",
+        ev: head.concat(predOk, explFail1, [
+          { f: "expl", t: "sup", k: "r", msg: "prix 0,72, fidélité 0,25, service fort", at: "8,1 s", pace: 2000, status: "Explication a répondu" },
+          { f: "sup", t: "sup", k: "s", msg: "rédige la réponse", at: "8,2 s", pace: 1300, status: "Le superviseur rédige la réponse…" },
+          { f: "sup", t: "vous", k: "r", msg: "réponse livrée", at: "9,4 s", pace: 1200, status: "Réponse livrée" }]),
+        rStep: 10, total: "9,4 s", totalN: 9.4, deleg: "3 délégations · 1 erreur · 9,4 s", doneText: "Terminé", partial: false, counter: "2 agents · 1 relance",
+        words: WOK,
+        issue: { kind: "warn", text: "Il a fallu une deuxième tentative : l'agent Explication a d'abord renvoyé une erreur 503. La réponse est complète.", btn: "" },
+        ph: [{ label: "Compréhension", s: 2, e: 2, dur: "1,1 s" }, { label: "Prédiction", tool: "get_churn_score", s: 3, e: 4, dur: "1,5 s" }, { label: "Explication", tool: "global_drivers", s: 5, e: 6, err: "erreur 503" }, { label: "Explication · 2e essai", s: 8, e: 9, dur: "3,6 s" }, { label: "Rédaction", s: 10, e: 10, dur: "1,2 s" }],
+        scale: 10, tick: 1,
+        seg: { sup: [["Lecture", 0, 0.1, 1, 2, "sup"], ["Réflexion", 0.1, 1.2, 2, 3, "sup"], ["Coordination", 1.2, 8.2, 3, 10, "wait"], ["Rédaction", 8.2, 9.4, 10, 12, "sup"]], pred: [["get_churn_score", 1.2, 2.7, 3, 4, "agent"]], expl: [["erreur 503", 2.8, 3.4, 5, 6, "err"], ["2e essai", 4.5, 8.1, 8, 9, "agent"]] },
+        rows: { pred: "1,5 s", expl: "2 essais · 4,2 s" },
+        shareText: "L'échec puis la relance d'Explication coûtent 1,6 s de plus qu'un passage normal.",
+        share: [["Explication (échec + 2e essai)", "4,2 s · 45 %", 45, "#2F7550"], ["Attente avant la relance", "1,0 s · 11 %", 11, "#D98C7E"], ["Superviseur (réflexion + rédaction)", "2,3 s · 24 %", 24, "#23408E"], ["Prédiction", "1,5 s · 16 %", 16, "#7FB08F"], ["Échanges entre agents", "0,4 s · 4 %", 4, "#CFC5B5"]],
+        agd: { pred: "1,5 s", expl: "3,6 s · 2e essai" },
+        attempts: { expl: [["1", "Erreur 503 · service indisponible", "0,6 s", false], ["2", "Réussie", "3,6 s", true]] }
+      },
+      fail: {
+        label: "Échec d'un agent",
+        ev: head.concat(predOk, explFail1, [
+          { f: "expl", t: "sup", k: "x", code: "Erreur 503", msg: "erreur 503 (2e échec)", at: "5,1 s", pace: 1600, status: "Explication a encore échoué" },
+          { f: "sup", t: "sup", k: "s", msg: "rédige une réponse partielle", at: "5,2 s", pace: 1300, status: "Le superviseur rédige une réponse partielle…" },
+          { f: "sup", t: "vous", k: "r", msg: "réponse partielle livrée", at: "6,3 s", pace: 1200, status: "Réponse partielle livrée" }]),
+        rStep: 10, total: "6,3 s", totalN: 6.3, deleg: "3 délégations · 2 erreurs · 6,3 s", doneText: "Réponse partielle", partial: true, counter: "1 agent sur 2",
+        words: "Aurélie Chauveau a une probabilité de départ de 22,1 %, classée en risque moyen. Je n'ai pas pu obtenir les raisons de ce risque.",
+        issue: { kind: "err", text: "Réponse partielle : l'agent Explication a échoué deux fois (erreur 503). Le score est disponible, les facteurs de risque manquent.", btn: "Réessayer l'explication" },
+        ph: [{ label: "Compréhension", s: 2, e: 2, dur: "1,1 s" }, { label: "Prédiction", tool: "get_churn_score", s: 3, e: 4, dur: "1,5 s" }, { label: "Explication", tool: "global_drivers", s: 5, e: 6, err: "erreur 503" }, { label: "Explication · 2e essai", s: 8, e: 9, err: "erreur 503" }, { label: "Réponse partielle", s: 10, e: 10, dur: "1,1 s" }],
+        scale: 8, tick: 1,
+        seg: { sup: [["Lecture", 0, 0.1, 1, 2, "sup"], ["Réflexion", 0.1, 1.2, 2, 3, "sup"], ["Coordination", 1.2, 5.2, 3, 10, "wait"], ["Rédaction", 5.2, 6.3, 10, 12, "sup"]], pred: [["get_churn_score", 1.2, 2.7, 3, 4, "agent"]], expl: [["erreur 503", 2.8, 3.4, 5, 6, "err"], ["erreur 503", 4.5, 5.1, 8, 9, "err"]] },
+        rows: { pred: "1,5 s", expl: "2 échecs" },
+        shareText: "La réponse arrive vite (6,3 s), mais sans l'explication.",
+        share: [["Superviseur (réflexion + rédaction)", "2,2 s · 35 %", 35, "#23408E"], ["Prédiction", "1,5 s · 24 %", 24, "#7FB08F"], ["Explication (2 échecs)", "1,2 s · 19 %", 19, "#B3261E"], ["Attente avant la relance", "1,1 s · 17 %", 17, "#D98C7E"], ["Échanges entre agents", "0,3 s · 5 %", 5, "#CFC5B5"]],
+        agd: { pred: "1,5 s" },
+        attempts: { expl: [["1", "Erreur 503 · service indisponible", "0,6 s", false], ["2", "Erreur 503 · service indisponible", "0,6 s", false]] }
+      },
+      timeout: {
+        label: "Délai dépassé",
+        ev: head.concat([
+          { f: "sup", t: "pred", k: "c", msg: "score de départ de CUST_00005688 ?", at: "1,2 s", pace: 2600, status: "Appel de l'agent Prédiction… (attente)" },
+          { f: "pred", t: "sup", k: "x", code: "Délai dépassé", msg: "pas de réponse après 15 s", at: "16,2 s", pace: 1600, status: "Prédiction n'a pas répondu à temps" },
+          { f: "sup", t: "sup", k: "s", msg: "continue sans le score", at: "16,3 s", pace: 1200, status: "Le superviseur continue sans le score…" },
+          { f: "sup", t: "expl", k: "c", msg: "pourquoi ce client est-il à risque ?", at: "16,4 s", pace: 900, status: "Appel de l'agent Explication…" },
+          { f: "expl", t: "sup", k: "r", msg: "prix 0,72, fidélité 0,25, service fort", at: "20,0 s", pace: 2000, status: "Explication a répondu" },
+          { f: "sup", t: "sup", k: "s", msg: "rédige une réponse partielle", at: "20,1 s", pace: 1300, status: "Le superviseur rédige une réponse partielle…" },
+          { f: "sup", t: "vous", k: "r", msg: "réponse partielle livrée", at: "21,3 s", pace: 1200, status: "Réponse partielle livrée" }]),
+        rStep: 8, total: "21,3 s", totalN: 21.3, deleg: "2 délégations · 1 délai dépassé · 21,3 s", doneText: "Réponse partielle", partial: true, counter: "1 agent sur 2",
+        words: "Aurélie Chauveau est surtout sensible au prix (score 0,72), avec une fidélité faible (score 0,25), en partie compensées par une forte sensibilité au service.",
+        issue: { kind: "err", text: "Score indisponible : l'agent Prédiction n'a pas répondu dans le délai de 15 s. L'explication est donnée sans le pourcentage de risque.", btn: "Recalculer le score" },
+        ph: [{ label: "Compréhension", s: 2, e: 2, dur: "1,1 s" }, { label: "Prédiction", tool: "get_churn_score", s: 3, e: 4, err: "délai dépassé" }, { label: "Explication", tool: "global_drivers", s: 6, e: 7, dur: "3,6 s" }, { label: "Réponse partielle", s: 8, e: 8, dur: "1,2 s" }],
+        scale: 24, tick: 3,
+        seg: { sup: [["Lecture", 0, 0.1, 1, 2, "sup"], ["Réflexion", 0.1, 1.2, 2, 3, "sup"], ["Coordination", 1.2, 20.1, 3, 8, "wait"], ["Rédaction", 20.1, 21.3, 8, 10, "sup"]], pred: [["délai dépassé (15 s)", 1.2, 16.2, 3, 4, "err"]], expl: [["global_drivers", 16.4, 20.0, 6, 7, "agent"]] },
+        rows: { pred: "délai dépassé", expl: "3,6 s" },
+        shareText: "L'attente de Prédiction occupe 70 % du temps : 15 s pour rien.",
+        share: [["Prédiction (attente, sans réponse)", "15,0 s · 70 %", 70, "#B3261E"], ["Explication", "3,6 s · 17 %", 17, "#2F7550"], ["Superviseur (réflexion + rédaction)", "2,3 s · 11 %", 11, "#23408E"], ["Échanges entre agents", "0,4 s · 2 %", 2, "#CFC5B5"]],
+        agd: { expl: "3,6 s" },
+        attempts: { pred: [["1", "Aucune réponse après 15 s", "15,0 s", false]] }
+      }
+    };
+    return D[key];
+  }
+  sc() { return this.data(this.state.sc); }
+  parts(key) {
+    const R = (ag, t, out, warn) => ({ ag: ag, t: t, out: out, warn: !!warn });
+    const full = ["La troisième, Aurélie Chauveau, a une probabilité de départ de ", R("pred", "22,1 %", "Probabilité de départ"), ", classée en ", R("pred", "risque moyen", "Niveau"),
+      ". Son risque tient surtout à sa forte sensibilité au prix (", R("expl", "score 0,72", "Sensibilité au prix", true), ") et à une fidélité faible (", R("expl", "score 0,25", "Fidélité", true),
+      "), en partie compensées par une ", R("expl", "forte sensibilité au service", "Sensibilité au service", true), "."];
+    const P = {
+      normal: full, retry: full,
+      fail: ["Aurélie Chauveau a une probabilité de départ de ", R("pred", "22,1 %", "Probabilité de départ"), ", classée en ", R("pred", "risque moyen", "Niveau"), ". Je n'ai pas pu obtenir les raisons de ce risque."],
+      timeout: ["Aurélie Chauveau est surtout sensible au prix (", R("expl", "score 0,72", "Sensibilité au prix", true), "), avec une fidélité faible (", R("expl", "score 0,25", "Fidélité", true), "), en partie compensées par une ", R("expl", "forte sensibilité au service", "Sensibilité au service", true), "."]
+    };
+    return P[key || this.state.sc];
+  }
+  plain(key) { return this.parts(key).map((p) => typeof p === "string" ? p : p.t).join(""); }
+  fiab(key) {
+    const scoreOk = { dot: "#23408E", what: "Score de départ", src: "agent Prédiction · modèle CatBoost", tag: "Fiable", tagBg: "#E6F1E9", tagFg: "#2F7550", note: "" };
+    const factWarn = { dot: "#2F7550", what: "Facteurs de risque", src: "agent Explication · global_drivers", tag: "À vérifier", tagBg: "#FBEFDC", tagFg: "#8A4F08", note: "Ces facteurs semblent décrire le modèle en général, pas forcément cette cliente." };
+    const F = {
+      normal: [scoreOk, factWarn], retry: [scoreOk, factWarn],
+      fail: [scoreOk, { dot: "#B3261E", what: "Facteurs de risque", src: "agent Explication", tag: "Indisponible", tagBg: "#FBE9E7", tagFg: "#9B2C22", note: "L'agent a échoué deux fois (erreur 503)." }],
+      timeout: [{ dot: "#B3261E", what: "Score de départ", src: "agent Prédiction", tag: "Indisponible", tagBg: "#FBE9E7", tagFg: "#9B2C22", note: "Pas de réponse dans le délai de 15 s." }, factWarn]
+    };
+    return F[key || this.state.sc].map((f) => Object.assign({ hasNote: !!f.note }, f));
+  }
+  stream() {
+    clearInterval(this.wt);
+    const total = this.plain().length;
+    this.setState({ w: 0 });
+    let n = 0;
+    this.wt = setInterval(() => {
+      n = Math.min(total, n + 7);
+      this.setState({ w: n });
+      if (n >= total) { clearInterval(this.wt); this.wt = null; }
+    }, 40);
+  }
+  tick(s) {
+    const d = this.sc(), ev = d.ev, N = ev.length;
+    if (s > N) { this.setState({ playing: false }); return; }
+    this.timer = setTimeout(() => {
+      const nxt = s + 1;
+      this.setState({ step: nxt, playing: nxt <= N });
+      if (nxt === d.rStep) this.stream();
+      if (nxt <= N) this.tick(nxt);
+    }, ev[s - 1].pace);
+  }
+  play(sc) {
+    clearTimeout(this.timer); clearInterval(this.wt);
+    const key = sc || this.state.sc;
+    this.state.sc = key;
+    this.setState({ sc: key, step: 1, playing: true, w: 0, stopped: false, sel: null });
+    this.tick(1);
+  }
+  stop() { clearTimeout(this.timer); clearInterval(this.wt); this.timer = null; this.wt = null; this.setState({ stopped: true, playing: false }); }
+  jump(st) {
+    clearTimeout(this.timer); clearInterval(this.wt);
+    const d = this.sc(), total = this.plain().length;
+    this.setState({ step: st, playing: false, stopped: false, w: st > d.rStep ? total : (st === d.rStep ? Math.floor(total / 2) : 0) });
+  }
+  renderVals() {
+    const d = this.sc();
+    const ev = d.ev, N = ev.length;
+    const step = Math.min(this.state.step, N + 1);
+    const cur = step >= 1 && step <= N ? ev[step - 1] : null;
+    const past = ev.slice(0, Math.max(0, step - 1));
+    const finished = step > N;
+    const stopped = !!this.state.stopped && !finished;
+    const RED = "#B3261E", AMBER = "#C9750F", GREEN = "#2F7550";
+
+    const P = {
+      vous: { x: 380, y: 24, w: 96, h: 34 },
+      sup: { x: 380, y: 290, w: 204, h: 64 },
+      ind: { x: 282, y: 112, w: 170, h: 62 }, data: { x: 478, y: 112, w: 170, h: 62 },
+      email: { x: 104, y: 214, w: 170, h: 62 }, profil: { x: 656, y: 214, w: 170, h: 62 },
+      conseil: { x: 104, y: 380, w: 170, h: 62 }, pred: { x: 656, y: 380, w: 170, h: 62 },
+      strat: { x: 282, y: 490, w: 170, h: 62 }, expl: { x: 478, y: 490, w: 170, h: 62 }
+    };
+    const NM = {
+      vous: { name: "Vous" },
+      sup: { name: "Superviseur", tool: "note_understanding · assemble", hub: true },
+      ind: { name: "Indicateurs", tool: "kpi · chart" }, data: { name: "Données", tool: "top_at_risk · top_clients" },
+      email: { name: "Email", tool: "get_recommendation" }, profil: { name: "Profil", tool: "get_profile" },
+      conseil: { name: "Conseil", tool: "get_recommendation" }, pred: { name: "Prédiction", tool: "get_churn_score" },
+      strat: { name: "Stratégie", tool: "search_strategies" }, expl: { name: "Explication", tool: "global_drivers" }
+    };
+    const inSc = {};
+    ev.forEach((e) => { inSc[e.f] = true; inSc[e.t] = true; });
+    const S = {
+      work: { border: "1.5px solid #A86410", bg: "#FBEFDC", cls: "glow", dot: "background:#A86410", dotCls: "live", sc: "#8A4F08", op: 1 },
+      ret: { border: "1.5px solid #2F7550", bg: "#E6F1E9", cls: "glowG", dot: "background:#2F7550", dotCls: "live", sc: "#2F7550", op: 1 },
+      errNow: { border: "1.5px solid #B3261E", bg: "#FBE9E7", cls: "glowR", dot: "background:#B3261E", dotCls: "live", sc: "#9B2C22", op: 1 },
+      err: { border: "1.5px solid #E2A49C", bg: "#FDF3F1", cls: "", dot: "background:#B3261E", dotCls: "", sc: "#9B2C22", op: 1 },
+      send: { border: "1.5px solid #A86410", bg: "#FFFDF9", cls: "", dot: "background:#A86410", dotCls: "", sc: "#8A4F08", op: 1 },
+      recv: { border: "1.5px solid #2F7550", bg: "#FFFDF9", cls: "", dot: "background:#2F7550", dotCls: "", sc: "#2F7550", op: 1 },
+      recvErr: { border: "1.5px solid #B3261E", bg: "#FFFDF9", cls: "", dot: "background:#B3261E", dotCls: "", sc: "#9B2C22", op: 1 },
+      done: { border: "1px solid #C9DCCD", bg: "#FFFDF9", cls: "", dot: "background:#3E8E63", dotCls: "", sc: "#2F7550", op: 1 },
+      partial: { border: "1px solid #E7C79A", bg: "#FFFDF9", cls: "", dot: "background:#C9750F", dotCls: "", sc: "#8A4F08", op: 1 },
+      coord: { border: "1px solid #B9C3DA", bg: "#FFFDF9", cls: "", dot: "background:#23408E", dotCls: "", sc: "#23408E", op: 1 },
+      wait: { border: "1px dashed #CFC5B5", bg: "#FBF8F2", cls: "", dot: "border:1.5px solid #A79C8B", dotCls: "", sc: "#6B655C", op: 1 },
+      halt: { border: "1px solid #CFC5B5", bg: "#F1ECE3", cls: "", dot: "background:#8C8377", dotCls: "", sc: "#4A453E", op: 1 },
+      off: { border: "1px dashed #DDD4C6", bg: "#FBF8F2", cls: "", dot: "border:1.5px solid #C9C0B2", dotCls: "", sc: "#6B655C", op: 0.55 }
+    };
+    const lastFrom = (id) => { const l = past.filter((e) => e.f === id && (e.k === "r" || e.k === "x")); return l.length ? l[l.length - 1] : null; };
+    const state = (id) => {
+      const m = NM[id];
+      if (!inSc[id]) return ["off", "Pas appelé"];
+      if (stopped && cur && id !== "vous" && (cur.f === id || cur.t === id)) return ["halt", "Interrompu"];
+      if (cur) {
+        if (cur.k === "s" && cur.f === id) return ["work", "Réfléchit…"];
+        if (cur.k === "c" && cur.t === id) return ["work", m.hub ? "Reçoit la question" : "Travaille…"];
+        if (cur.k === "x" && cur.f === id) return ["errNow", cur.code];
+        if (cur.k === "x" && cur.t === id) return ["recvErr", "Reçoit une erreur"];
+        if (cur.k === "r" && cur.f === id) return ["ret", m.hub ? "Envoie la réponse" : "Renvoie sa réponse"];
+        if (cur.k === "c" && cur.f === id) return ["send", "Délègue…"];
+        if (cur.k === "r" && cur.t === id) return ["recv", "Reçoit la réponse"];
+      }
+      if (m.hub) return finished ? (d.partial ? ["partial", "Réponse partielle · " + d.total] : ["done", "Terminé · " + d.total]) : (past.length ? ["coord", "Coordonne"] : ["wait", "En attente"]);
+      const lf = lastFrom(id);
+      if (!lf) return ["wait", "En attente"];
+      return lf.k === "x" ? ["err", "Échec · " + lf.code] : ["done", "A répondu · " + (d.agd[id] || "")];
+    };
+    const selId = this.state.sel;
+    const nodes = Object.keys(P).filter((id) => id !== "vous").map((id) => {
+      const p = P[id], st = state(id), s = S[st[0]];
+      return { name: NM[id].name, tool: NM[id].tool, status: st[1], left: p.x - p.w / 2, top: p.y - p.h / 2, w: p.w, h: p.h,
+        border: s.border, bg: s.bg, cls: s.cls, dot: s.dot, dotCls: s.dotCls, sc: s.sc, op: selId === id ? 1 : s.op,
+        pressed: selId === id ? "true" : "false", ring: selId === id ? "2px solid #23408E" : "none",
+        pick: () => this.setState({ sel: id, hl: null }) };
+    });
+
+    const INS = {
+      sup: { role: "Comprend la question, choisit les agents à appeler, puis assemble la réponse.", by: "Vous", at: "0,0 s",
+        inMsg: "« Pourquoi la troisième risque de partir ? »", inParams: "contexte : l'échange précédent (top 10)", src: "",
+        out: [{ l: "Compris", v: "la troisième = Aurélie Chauveau" }, { l: "Client", v: "CUST_00005688" }, { l: "Agents choisis", v: "Prédiction, puis Explication" }, { l: "Résultat", v: d.doneText }] },
+      pred: { role: "Donne la probabilité qu'un client parte.", by: "Superviseur", at: "1,2 s", inMsg: "score de départ de CUST_00005688 ?", inParams: "customer_id = \"CUST_00005688\"", src: "modèle CatBoost",
+        out: [{ l: "Probabilité de départ", v: "22,1 %", pct: 22.1 }, { l: "Niveau", v: "Risque moyen" }] },
+      expl: { role: "Explique ce qui pèse dans le risque de départ.", by: "Superviseur", at: this.state.sc === "timeout" ? "16,4 s" : "2,8 s", inMsg: "pourquoi ce score ?", inParams: "customer_id = \"CUST_00005688\"", src: "facteurs du modèle",
+        out: [{ l: "Sensibilité au prix", v: "0,72", pct: 72 }, { l: "Fidélité", v: "0,25", pct: 25 }, { l: "Sensibilité au service", v: "forte" }] },
+      ind: { role: "Calcule des indicateurs et des graphiques sur le portefeuille." }, data: { role: "Liste les clients les plus à risque." },
+      email: { role: "Rédige un brouillon d'email de rétention." }, profil: { role: "Charge la fiche d'un client." },
+      conseil: { role: "Recommande une action et un budget." }, strat: { role: "Cherche des stratégies dans la base documentaire." }
+    };
+    let sel = { name: "", role: "", dot: "", status: "", sc: "", dur: "", by: "", at: "", called: false, notCalled: false, inMsg: "", inParams: "", tool: "", src: "", out: [], hasOut: false, noOut: false, failed: false, attempts: [], hasAttempts: false };
+    if (selId && NM[selId]) {
+      const info = INS[selId] || {}, st = state(selId), sty = S[st[0]];
+      const called = !!inSc[selId];
+      const lf = lastFrom(selId);
+      const reached = selId === "sup" ? finished : !!(lf && lf.k === "r");
+      const failed = selId !== "sup" && !!(lf && lf.k === "x") && !(cur && cur.k === "c" && cur.t === selId);
+      const out = (info.out || []).map((o) => ({ l: o.l, v: o.v, hasBar: o.pct != null, pct: o.pct || 0, hlBg: o.l === this.state.hl ? "#FFF0B8" : "transparent" }));
+      const att = (d.attempts[selId] || []).filter((a, i) => past.filter((e) => e.f === selId && (e.k === "r" || e.k === "x")).length > i)
+        .map((a) => ({ n: "Tentative " + a[0], res: a[1], dur: a[2], c: a[3] ? "#2F7550" : "#9B2C22", bg: a[3] ? "#E6F1E9" : "#FBE9E7" }));
+      sel = { name: NM[selId].name, role: info.role || "", dot: sty.dot, status: st[1], sc: sty.sc,
+        dur: selId === "sup" ? (finished ? d.total + " au total" : "—") : (reached ? (d.agd[selId] || "—") : (failed ? "aucune réponse" : "—")),
+        by: called ? info.by : "—", at: called ? info.at : "—",
+        called: called, notCalled: !called, inMsg: info.inMsg || "", inParams: info.inParams || "", tool: NM[selId].tool, src: info.src || "",
+        out: out, hasOut: called && reached && out.length > 0, noOut: called && !reached && !failed, failed: failed,
+        attempts: att, hasAttempts: att.length > 0 };
+    }
+
+    const dash = (c) => "repeating-linear-gradient(to right," + c + " 0 6px,rgba(0,0,0,0) 6px 11px) 0 0 / 11px 3px";
+    const edgeAt = (c, t) => {
+      const dx = t.x - c.x, dy = t.y - c.y;
+      const s = Math.min(dx === 0 ? Infinity : (c.w / 2) / Math.abs(dx), dy === 0 ? Infinity : (c.h / 2) / Math.abs(dy));
+      return { x: c.x + dx * s, y: c.y + dy * s };
+    };
+    const lines = [], heads = [];
+    ["vous", "ind", "data", "email", "profil", "conseil", "pred", "strat", "expl"].forEach((b) => {
+      const a = b === "vous" ? "vous" : "sup", bb = b === "vous" ? "sup" : b;
+      const A = P[a], B = P[bb];
+      const used = ev.some((e) => (e.f === a && e.t === bb) || (e.f === bb && e.t === a));
+      const L0 = Math.hypot(B.x - A.x, B.y - A.y), ux = (B.x - A.x) / L0, uy = (B.y - A.y) / L0, nx = -uy, ny = ux;
+      const pa = edgeAt(A, B), pb = edgeAt(B, A);
+      const sA = { x: pa.x + ux * 4, y: pa.y + uy * 4 }, sB = { x: pb.x - ux * 4, y: pb.y - uy * 4 };
+      [["c", a, bb, 4], ["r", bb, a, -4]].forEach((dd) => {
+        const f = dd[1], t = dd[2], o = dd[3];
+        const S0 = f === a ? sA : sB, E0 = f === a ? sB : sA;
+        const x1 = S0.x + nx * o, y1 = S0.y + ny * o, x2 = E0.x + nx * o, y2 = E0.y + ny * o;
+        const rot = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI, L = Math.hypot(x2 - x1, y2 - y1);
+        const active = !stopped && cur && cur.f === f && cur.t === t && cur.k !== "s";
+        const doneL = past.filter((e) => e.f === f && e.t === t && e.k !== "s");
+        const lastD = doneL.length ? doneL[doneL.length - 1] : null;
+        const col = active ? (cur.k === "x" ? RED : (dd[0] === "c" ? AMBER : GREEN)) : null;
+        let st;
+        if (active) st = { bg: dash(col), cls: "fR", h: 3, width: Math.max(0, L - 10) };
+        else if (lastD) st = { bg: lastD.k === "x" ? "#E2A49C" : "#A9CBB3", cls: "", h: 2, width: L };
+        else if (used) st = { bg: "#DCD3C4", cls: "", h: 1.5, width: L };
+        else st = { bg: "#EDE7DC", cls: "", h: 1.5, width: L };
+        lines.push({ left: x1, top: y1, width: st.width, h: st.h, mt: -st.h / 2, rot: rot, bg: st.bg, cls: st.cls });
+        if (active) heads.push({ left: x2 - 11, top: y2 - 6, rot: rot, c: col });
+      });
+    });
+
+    const nm = (id) => NM[id].name;
+    const route = (e) => e.k === "s" ? nm(e.f) : nm(e.f) + " → " + nm(e.t);
+    const KIND = { c: ["Appel", "appel", "#A86410", "#FBEFDC", "#8A4F08"], r: ["Réponse", "réponse", "#2F7550", "#E6F1E9", "#2F7550"], s: ["Réflexion", "réflexion", "#23408E", "#EEF1F8", "#23408E"], x: ["Erreur", "erreur", "#B3261E", "#FBE9E7", "#9B2C22"] };
+    const banner = stopped
+      ? { tag: "Arrêté", tagBg: "#6B655C", bg: "#F1ECE3", route: "Arrêté par vous", msg: "pendant : " + route(cur) }
+      : cur
+      ? { tag: KIND[cur.k][0], tagBg: KIND[cur.k][2], bg: KIND[cur.k][3], route: route(cur), msg: "« " + cur.msg + " »" }
+      : { tag: d.partial ? "Partiel" : "Terminé", tagBg: d.partial ? "#B3261E" : "#2F7550", bg: "#FFFDF9", route: d.partial ? "Réponse partielle livrée" : "Réponse livrée", msg: d.deleg };
+
+    const journal = ev.slice(0, Math.min(step, N)).map((e, i) => ({
+      t: e.at, route: route(e), msg: e.msg, kind: KIND[e.k][1], kbg: KIND[e.k][3], kfg: KIND[e.k][4],
+      rowBg: cur && i === step - 1 ? "#FFFDF9" : "transparent"
+    }));
+    if (stopped) journal.push({ t: cur.at, route: "Vous → Superviseur", msg: "demande arrêtée", kind: "arrêt", kbg: "#ECE5D9", kfg: "#4A453E", rowBg: "#FFFDF9" });
+    journal.reverse();
+
+    const running = !finished && !stopped;
+    const errNow = !!(cur && cur.k === "x") && !stopped;
+    const elapsed = finished ? d.total : (cur ? cur.at : "0,0 s");
+    const errs = past.concat(cur ? [cur] : []).filter((e) => e.k === "x").length;
+    const answered = past.filter((e) => e.k === "r" && e.t === "sup").length;
+
+    const dashS = "repeating-linear-gradient(to right,#C9750F 0 5px,rgba(0,0,0,0) 5px 9px) 0 0 / 9px 2px";
+    const frise = d.ph.filter((p) => step >= p.s).map((p, i) => {
+      const isErr = !!p.err;
+      const open = isErr ? step < p.e : step <= p.e;
+      const halt = open && stopped, run = open && !stopped;
+      const bad = !open && isErr;
+      return { label: p.label, tool: p.tool || "", hasTool: !!p.tool, run: run, ok: !open && !isErr, halt: halt, err: bad,
+        meta: halt ? "interrompu" : (run ? "en cours…" : (bad ? p.err : p.dur)),
+        border: halt ? "#CFC5B5" : (run ? "#E7C79A" : (bad ? "#E2A49C" : "#C9DCCD")), bg: halt ? "#F1ECE3" : (run ? "#FBEFDC" : (bad ? "#FBE9E7" : "#FFFDF9")),
+        sub: halt ? "#4A453E" : (run ? "#8A4F08" : (bad ? "#9B2C22" : "#2F7550")),
+        hasConn: i > 0, connCls: run ? "fS" : "", connBg: run ? dashS : (halt ? "#CFC5B5" : (bad ? "#E2A49C" : "#A9CBB3")) };
+    });
+
+    const SCALE = d.scale;
+    const nowT = finished ? d.totalN : (cur ? parseFloat(cur.at.replace(",", ".")) : 0);
+    const segOut = (g) => {
+      const label = g[0], a = g[1], b = g[2], s0 = g[3], e = g[4], kind = g[5];
+      const vis = step >= s0;
+      const run = vis && step < e && !finished;
+      const halt = run && stopped;
+      const thin = kind === "wait";
+      let bg = kind === "agent" ? "#2F7550" : (kind === "err" ? "#B3261E" : (thin ? "#B9C3DA" : "#23408E"));
+      let cls = "";
+      if (run && !halt && !thin) { bg = "repeating-linear-gradient(45deg,#C9750F 0 6px,#E9B27A 6px 12px)"; cls = "stripe"; }
+      if (halt) bg = "#8C8377";
+      return { vis: vis, l: a / SCALE * 100, w: Math.max(0.8, (b - a) / SCALE * 100), top: thin ? 22 : 12, h: thin ? 4 : 24, bg: bg, cls: cls,
+        label: thin ? "" : label, title: label + " · " + String(a).replace(".", ",") + " → " + String(b).replace(".", ",") + " s" };
+    };
+    const rowOf = (id, meta) => ({
+      name: NM[id].name, meta: meta, dot: id === "sup" ? "#23408E" : (/échec|délai/.test(meta) ? "#B3261E" : "#2F7550"), op: 1, cursor: "pointer", under: selId === id ? "underline" : "none",
+      pressed: selId === id ? "true" : "false", pick: () => this.setState({ sel: id }),
+      segs: d.seg[id].map(segOut).filter((g) => g.vis)
+    });
+    const gantt = [rowOf("sup", d.total + " au total"), rowOf("pred", d.rows.pred), rowOf("expl", d.rows.expl),
+      { name: "6 autres agents", meta: "pas appelés", dot: "#CFC5B5", op: 0.6, cursor: "default", under: "none", pressed: "false", pick: () => {}, segs: [] }];
+    const ticks = [];
+    for (let t = 0; t <= SCALE; t += d.tick) ticks.push({ p: t / SCALE * 100, l: t + " s" });
+    const share = d.share.map((x) => ({ l: x[0], v: x[1], pct: x[2], c: x[3] }));
+
+    const PARTS = this.parts();
+    const totalC = this.plain().length;
+    const shownC = Math.min(this.state.w, totalC);
+    const streaming = step >= d.rStep && shownC < totalC && !stopped;
+    const ansParts = [];
+    let budget = shownC;
+    PARTS.forEach((p) => {
+      if (budget <= 0) return;
+      const txt = typeof p === "string" ? p : p.t;
+      const take = txt.slice(0, budget);
+      budget -= txt.length;
+      if (typeof p === "string" || take.length < txt.length) { ansParts.push({ isRef: false, isText: true, text: take }); return; }
+      const agName = NM[p.ag].name, isSel = selId === p.ag && this.state.hl === p.out;
+      ansParts.push({ isRef: true, isText: false, text: p.t, warn: p.warn, c: p.warn ? "#C9750F" : (p.ag === "pred" ? "#23408E" : "#2F7550"),
+        bg: isSel ? "#FFF0B8" : "transparent", title: "Source : agent " + agName + " · " + NM[p.ag].tool + (p.warn ? " · à vérifier" : ""),
+        aria: p.t + ", source : agent " + agName + (p.warn ? ", à vérifier" : ""),
+        pick: () => this.setState({ open: true, sel: p.ag, hl: p.out, view: "graph" }) });
+    });
+    const panel = this.state.layout !== "modal";
+    const isOpen = !!this.state.open;
+    const iss = d.issue;
+    const SCN = ["normal", "retry", "fail", "timeout"];
+    const statusText = stopped ? "Arrêté par vous" : finished ? d.doneText : (cur ? cur.status : "En attente");
+    return {
+      scenarios: SCN.map((k) => ({ label: this.data(k).label, pressed: k === this.state.sc ? "true" : "false",
+        bg: k === this.state.sc ? "#1F1D1A" : "#FFFDF9", fg: k === this.state.sc ? "#FFFDF9" : "#1F1D1A", border: k === this.state.sc ? "#1F1D1A" : "#D8CFC1",
+        pick: () => this.play(k) })),
+      showSkeleton: step < d.rStep && !stopped,
+      showAnswer: step >= d.rStep,
+      ansParts: ansParts,
+      showFiab: finished, fiab: this.fiab(),
+      mainPad: panel && isOpen ? "664px" : "24px",
+      ov: panel ? { left: "auto", w: "640px", bg: "transparent", pad: "0", pe: "none", modal: "false" } : { left: "0", w: "auto", bg: "rgba(31,29,26,.45)", pad: "48px 24px", pe: "auto", modal: "true" },
+      sec: panel ? { mw: "100%", h: "100%", r: "0", sh: "-10px 0 30px rgba(31,29,26,.10)", bl: "1px solid #E4DDD1", ov: "auto" } : { mw: "1180px", h: "auto", r: "18px", sh: "0 24px 60px rgba(31,29,26,.25)", bl: "0", ov: "hidden" },
+      gW: panel ? 608 : 760, gH: panel ? 448 : 560, gS: panel ? 0.8 : 1,
+      panelPressed: panel ? "true" : "false", modalPressed: panel ? "false" : "true",
+      panelBg: panel ? "#FFFDF9" : "transparent", modalBg: panel ? "transparent" : "#FFFDF9",
+      usePanel: () => this.setState({ layout: "panel" }), useModal: () => this.setState({ layout: "modal" }),
+      streaming: streaming, streamingAttr: streaming ? "true" : "false",
+      hasIssue: !!iss && finished, issueText: iss ? iss.text : "",
+      issueBg: iss && iss.kind === "err" ? "#FBE9E7" : "#FBEFDC", issueBorder: iss && iss.kind === "err" ? "#E2A49C" : "#E7C79A", issueFg: iss && iss.kind === "err" ? "#7A1F17" : "#6B3D06",
+      issueTitle: iss && iss.kind === "err" ? "Réponse incomplète" : "À savoir",
+      hasIssueBtn: !!(iss && iss.btn) && finished, issueBtn: iss ? iss.btn : "",
+      frise: frise,
+      running: running, done: finished && !d.partial, partialDone: finished && d.partial, stopped: stopped, notRunning: !running,
+      stoppedNote: step >= d.rStep ? "Réponse interrompue avant la fin. Les agents déjà appelés ont répondu, la rédaction a été coupée." : "Demande arrêtée avant la réponse. Les agents déjà appelés ont répondu, aucune réponse n'a été rédigée.",
+      stop: () => this.stop(),
+      statusText: statusText,
+      statusColor: stopped ? "#4A453E" : (errNow || (finished && d.partial)) ? "#9B2C22" : finished ? "#2F7550" : "#8A4F08",
+      pillBg: stopped ? "#F1ECE3" : errNow ? "#FBE9E7" : finished ? "transparent" : "#FFFDF9",
+      pillBorder: stopped ? "#DDD4C6" : errNow ? "#E2A49C" : finished ? "transparent" : "#E7DCCB",
+      counter: finished ? d.counter : (answered + (answered > 1 ? " réponses" : " réponse") + (errs ? " · " + errs + (errs > 1 ? " erreurs" : " erreur") : "")),
+      elapsed: elapsed,
+      modalOpen: this.state.open,
+      delegations: stopped ? "Arrêté · " + elapsed : finished ? d.deleg : "En cours · " + elapsed,
+      delegBg: finished && d.partial ? "#FBE9E7" : "#E6F1E9", delegFg: finished && d.partial ? "#9B2C22" : "#2F7550",
+      nodes: nodes, lines: lines, heads: heads, banner: banner, journal: journal,
+      stepLabel: stopped ? "Arrêté à l'étape " + step + " sur " + N : finished ? "Terminé · " + N + " étapes" : "Étape " + step + " sur " + N,
+      liveNote: stopped ? "Demande arrêtée" : running ? "En direct : suit la demande en cours" : "Rejouable étape par étape",
+      sel: sel, hasSel: !!selId, noSel: !selId,
+      isGraph: this.state.view === "graph", isTime: this.state.view !== "graph",
+      graphPressed: this.state.view === "graph" ? "true" : "false", timePressed: this.state.view !== "graph" ? "true" : "false",
+      graphBg: this.state.view === "graph" ? "#FFFDF9" : "transparent", timeBg: this.state.view !== "graph" ? "#FFFDF9" : "transparent",
+      graphSh: this.state.view === "graph" ? "0 1px 2px rgba(31,29,26,.12)" : "none", timeSh: this.state.view !== "graph" ? "0 1px 2px rgba(31,29,26,.12)" : "none",
+      showGraph: () => this.setState({ view: "graph" }), showTime: () => this.setState({ view: "time" }),
+      ticks: ticks, nowFrac: (Math.min(nowT, SCALE) / SCALE).toFixed(4),
+      gantt: gantt, share: share, shareText: d.shareText, showShare: finished, noShare: !finished,
+      unpick: () => this.setState({ sel: null, hl: null }),
+      openModal: () => this.setState({ open: true }),
+      closeModal: () => this.setState({ open: false }),
+      replay: () => this.play(),
+      prev: () => this.jump(Math.max(1, step - 1)),
+      next: () => this.jump(Math.min(N + 1, step + 1))
+    };
+  }
+}
+</script>
+</body>
+</html>

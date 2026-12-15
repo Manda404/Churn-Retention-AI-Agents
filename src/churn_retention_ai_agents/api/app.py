@@ -133,6 +133,13 @@ def create_app() -> FastAPI:
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
+    @app.post("/chat/stream/{request_id}/cancel", status_code=202)
+    def chat_stream_cancel(request_id: str, service: AgentServiceDep) -> dict[str, bool]:
+        """Stop a streamed question: the agents stop and the stream ends with a `cancelled` event."""
+        if not service.cancel(request_id):
+            raise HTTPException(status_code=404, detail="Aucune demande en cours avec cet identifiant.")
+        return {"cancelled": True}
+
     @app.post("/audio/transcribe")
     def audio_transcribe(audio: Annotated[UploadFile, File()]) -> dict[str, str]:
         """Turn the advisor's spoken question into text (Whisper on Groq)."""

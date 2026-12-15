@@ -41,7 +41,7 @@ def _stream(http: TestClient, body: dict) -> list[dict]:
 
 def test_stream_without_key_sends_single_french_error() -> None:
     events = _stream(_client(_service(None)), {"message": "Les 10 clients les plus à risque"})
-    assert events == [{"type": "error", "message": NO_KEY_MESSAGE}]
+    assert [(e["type"], e["code"], e["message"]) for e in events] == [("error", "no_key", NO_KEY_MESSAGE)]
 
 
 def test_chat_without_key_returns_503() -> None:
@@ -54,9 +54,12 @@ def test_stream_emits_new_event_types_then_answer() -> None:
     events = _stream(_client(_service(TOP_THREE)), {"message": "Les 3 clients les plus à risque"})
     types = [event["type"] for event in events]
 
-    assert {"call", "return", "thought", "tool"} <= set(types)
-    assert types[-1] == "answer"
-    answer = AgentAnswer.model_validate(events[-1]["payload"])
+    assert {"call", "return", "think", "token"} <= set(types)
+    assert types[-2:] == ["answer", "done"]
+    assert len({event["request_id"] for event in events}) == 1
+    assert [event["t"] for event in events] == sorted(event["t"] for event in events)
+    assert events[-2]["text"] == "Voici les 3 clients les plus à risque."
+    answer = AgentAnswer.model_validate(events[-2])
     assert answer.attachments[0]["kind"] == "table"
     assert len(answer.attachments[0]["data"]) == 3
     assert answer.agents_used == ["DataAgent"]
@@ -65,7 +68,7 @@ def test_stream_emits_new_event_types_then_answer() -> None:
 
 def test_unknown_conversation_id_starts_a_new_one() -> None:
     events = _stream(_client(_service(TOP_THREE)), {"message": "top 3", "conversation_id": "perdu"})
-    conversation_id = events[-1]["payload"]["conversation_id"]
+    conversation_id = events[-2]["conversation_id"]
     assert conversation_id != "perdu" and len(conversation_id) == 32
 
 
@@ -80,7 +83,8 @@ def test_conversation_continues_with_the_returned_id() -> None:
 
 def test_claude_down_gives_french_error_event() -> None:
     events = _stream(_client(_service([RuntimeError("down")])), {"message": "top 3"})
-    assert events[-1] == {"type": "error", "message": "Claude ne répond pas pour le moment. Réessayez dans un instant."}
+    assert (events[-1]["type"], events[-1]["code"]) == ("error", "claude_down")
+    assert events[-1]["message"] == "Claude ne répond pas pour le moment. Réessayez dans un instant."
 
 
 @pytest.mark.parametrize("message", ["   ", ""])
@@ -95,13 +99,13 @@ def test_closing_the_stream_cancels_the_turn() -> None:
 
     release = threading.Event()
     fake = FakeClient(TOP_THREE)
-    create = fake._create
+    stream_call = fake._stream
 
-    def slow_create(**kwargs):
+    def slow_stream(**kwargs):
         release.wait(2)
-        return create(**kwargs)
+        return stream_call(**kwargs)
 
-    fake.messages.create = slow_create
+    fake.messages.stream = slow_stream
     service = AgentAPIService(CONFIG, client=fake, toolbox=make_toolbox())
     stream = service.chat_stream("Les 3 clients les plus à risque")
     assert '"type": "call"' in next(stream)
@@ -112,3 +116,30 @@ def test_closing_the_stream_cancels_the_turn() -> None:
     assert len(fake.calls) == 1
     conversation = next(iter(service.conversations._conversations.values()))
     assert conversation.history == []
+
+
+def test_cancel_route_stops_the_request_and_says_so() -> None:
+    import threading
+
+    release = threading.Event()
+    fake = FakeClient(TOP_THREE)
+    stream_call = fake._stream
+
+    def slow_stream(**kwargs):
+        release.wait(2)
+        return stream_call(**kwargs)
+
+    fake.messages.stream = slow_stream
+    service = AgentAPIService(CONFIG, client=fake, toolbox=make_toolbox())
+    http = _client(service)
+    stream = service.chat_stream("Les 3 clients les plus à risque")
+    first = json.loads(next(stream)[6:])
+
+    assert http.post(f"/chat/stream/{first['request_id']}/cancel").status_code == 202
+    release.set()
+    rest = [json.loads(chunk[6:]) for chunk in stream]
+
+    assert rest[-1]["type"] == "cancelled"
+    assert not any(event["type"] == "answer" for event in rest)
+    assert len(fake.calls) == 1
+    assert http.post(f"/chat/stream/{first['request_id']}/cancel").status_code == 404

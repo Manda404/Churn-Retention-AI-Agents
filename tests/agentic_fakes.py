@@ -22,23 +22,58 @@ def reply(*blocks: SimpleNamespace) -> SimpleNamespace:
     return SimpleNamespace(content=list(blocks), stop_reason=stop)
 
 
+class FakeStream:
+    """Stands in for `client.messages.stream(...)`: yields each text block in two deltas, then the final message."""
+
+    def __init__(self, response: SimpleNamespace) -> None:
+        self.response = response
+        self.closed = False
+
+    def __enter__(self) -> FakeStream:
+        return self
+
+    def __exit__(self, *exc: Any) -> bool:
+        self.closed = True
+        return False
+
+    def __iter__(self):
+        for block in self.response.content:
+            if block.type == "text":
+                middle = len(block.text) // 2
+                for part in (block.text[:middle], block.text[middle:]):
+                    if part:
+                        yield SimpleNamespace(type="text", text=part)
+
+    def get_final_message(self) -> SimpleNamespace:
+        return self.response
+
+
 class FakeClient:
-    """Replays scripted responses in call order; an Exception in the script is raised."""
+    """Replays scripted responses in call order.
+
+    A script item is a response, an Exception (raised), or a callable returning one of those (for side effects
+    such as moving a fake clock forward).
+    """
 
     def __init__(self, script: list[Any]) -> None:
         self.script = list(script)
         self.calls: list[dict[str, Any]] = []
-        self.messages = SimpleNamespace(create=self._create)
+        self.streams: list[FakeStream] = []
+        self.messages = SimpleNamespace(stream=self._stream)
 
-    def _create(self, **kwargs: Any) -> Any:
+    def _stream(self, **kwargs: Any) -> FakeStream:
         # Snapshot messages: the loop keeps appending to the same list.
         self.calls.append(kwargs | {"messages": [dict(m) for m in kwargs["messages"]]})
         if not self.script:
             raise AssertionError("script épuisé")
         item = self.script.pop(0)
+        if callable(item) and not isinstance(item, Exception):
+            item = item()
         if isinstance(item, Exception):
             raise item
-        return item
+        stream = FakeStream(item)
+        self.streams.append(stream)
+        return stream
 
 
 # --- Fake tools behind the specialists ---------------------------------------------------------

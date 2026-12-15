@@ -81,7 +81,12 @@ export async function chatStream(
     const chunks = buffer.split("\n\n");
     buffer = chunks.pop() ?? "";
     for (const chunk of chunks) {
-      if (chunk.startsWith("data: ")) onEvent(JSON.parse(chunk.slice(6)) as AgentEvent);
+      if (!chunk.startsWith("data: ")) continue;
+      // shortcut: bridges the new event contract to the current screen until the one-column conversation lands.
+      const event = JSON.parse(chunk.slice(6));
+      if (event.type === "answer") onEvent({ type: "answer", payload: event });
+      else if (event.type === "think" && event.topic === "understanding") onEvent({ type: "resolved", text: event.message });
+      else if (event.type === "call" || event.type === "return" || (event.type === "error" && !event.from)) onEvent(event);
     }
   }
 }

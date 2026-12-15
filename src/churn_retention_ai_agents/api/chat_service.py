@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import queue
 import threading
+import time
+import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import asdict, is_dataclass
 from typing import Any, cast
@@ -49,9 +52,18 @@ class AgentAPIService:
         self.config = config
         client = client if client is not None else make_client()
         self.supervisor = (
-            Supervisor(client, build_specialists(toolbox or Toolbox.from_config(config))) if client is not None else None
+            Supervisor(
+                client,
+                build_specialists(toolbox or Toolbox.from_config(config)),
+                agent_timeout_s=float(os.getenv("AGENT_TIMEOUT_S", "15")),
+                agent_retries=int(os.getenv("AGENT_RETRIES", "1")),
+                retry_delay_s=float(os.getenv("AGENT_RETRY_DELAY_S", "1")),
+            )
+            if client is not None
+            else None
         )
         self.conversations = ConversationStore()
+        self._running: dict[str, threading.Event] = {}
         self.customer_profile_agent = CustomerProfileAgent(config)
         self.rag_agent = StrategyRAGAgent()
         self.sql_tool = SQLTool(config)
@@ -61,21 +73,34 @@ class AgentAPIService:
         return self._answer(message, conversation_id, emit=None)
 
     def chat_stream(self, message: str, conversation_id: str | None = None) -> Iterator[str]:
-        """Yield the agents' live events as SSE lines, then the answer (or one error event)."""
+        """Yield the agents' live events as SSE lines, then `answer` + `done` (or `cancelled`, or one fatal `error`).
+
+        Every event carries the request's id (to cancel it) and `t`, the seconds since the question arrived.
+        """
+        request_id = uuid.uuid4().hex
         events: queue.Queue[dict[str, Any] | None] = queue.Queue()
         stopped = threading.Event()
+        self._running[request_id] = stopped
+        start = time.monotonic()
+
+        def emit(event: dict[str, Any]) -> None:
+            events.put(event | {"request_id": request_id, "t": round(time.monotonic() - start, 2)})
 
         def run() -> None:
             try:
-                payload = self._answer(message, conversation_id, emit=events.put, cancelled=stopped.is_set)
-                events.put({"type": "answer", "payload": payload})
+                payload = self._answer(message, conversation_id, emit=emit, cancelled=stopped.is_set)
+                if stopped.is_set():
+                    emit({"type": "cancelled"})
+                else:
+                    emit({"type": "answer", **payload, "text": payload["answer"]})
+                    emit({"type": "done"})
             except NoClaudeKey:
-                events.put({"type": "error", "message": NO_KEY_MESSAGE})
+                emit({"type": "error", "code": "no_key", "message": NO_KEY_MESSAGE})
             except ClaudeUnavailable:
-                events.put({"type": "error", "message": CLAUDE_DOWN_MESSAGE})
+                emit({"type": "error", "code": "claude_down", "message": CLAUDE_DOWN_MESSAGE})
             except Exception:
                 logger.exception("Streamed chat request failed")
-                events.put({"type": "error", "message": FAILED_MESSAGE})
+                emit({"type": "error", "code": "failed", "message": FAILED_MESSAGE})
             finally:
                 events.put(None)
 
@@ -85,8 +110,17 @@ class AgentAPIService:
             while (event := events.get()) is not None:
                 yield f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
         finally:
-            # The browser closed the stream ("Arrêter"): the agents stop at their next step.
+            # Cancel route or the browser closed the stream: the agents stop, the call in flight is closed.
             stopped.set()
+            self._running.pop(request_id, None)
+
+    def cancel(self, request_id: str) -> bool:
+        """Stop a streamed question still running; False when there is none with this id."""
+        stopped = self._running.get(request_id)
+        if stopped is None:
+            return False
+        stopped.set()
+        return True
 
     def _answer(
         self, message: str, conversation_id: str | None, emit: Any, cancelled: Callable[[], bool] = lambda: False
@@ -103,6 +137,8 @@ class AgentAPIService:
             agents_used=result.agents_used,
             partial=result.partial,
             state=result.state,
+            sources=result.sources,
+            reliability=result.reliability,
         )
         return _json_ready(jsonable_encoder(payload))
 

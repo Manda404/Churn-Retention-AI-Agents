@@ -8,6 +8,8 @@ Le projet met en place une chaîne complète : une base PostgreSQL locale, un mo
 
 L'objectif n'est pas seulement de produire un score. L'objectif est d'aider un conseiller, un gestionnaire ou une équipe métier à comprendre les clients prioritaires, à justifier les décisions et à choisir une action adaptée.
 
+![La conversation avec le superviseur, et l'atelier des agents ouvert sur la réponse](docs/assets/app-conversation-atelier.png)
+
 ## Présentation Du Projet
 
 Churn Retention AI Agents est une plateforme analytique et agentique pour la rétention client dans l'assurance. Elle simule un système d'information assurance complet, entraîne un modèle de prédiction du churn, explique les facteurs de risque avec SHAP, construit une file de clients prioritaires et expose le tout dans une interface web locale pilotée par une API FastAPI.
@@ -186,17 +188,15 @@ Dans `src/churn_retention_ai_agents`, les sous-modules importants sont :
 
 ## Interface Agentique
 
-Churn Retention AI Agents propose une interface web locale pour tester les agents.
+Churn Retention AI Agents propose une interface web locale : une conversation en une colonne avec le superviseur, à l'écrit ou à la voix.
 
-Elle permet de :
-
-- poser une question métier ;
-- afficher une réponse structurée ;
-- consulter les lignes SQL retournées ;
-- voir les métadonnées de raisonnement ;
-- afficher des graphiques Plotly ;
-- obtenir des brouillons de message ;
-- suivre les agents mobilisés dans le workflow.
+- **En direct** : sous chaque question, une pastille donne l'étape en cours, le nombre de réponses et le temps écoulé ; une frise montre chaque étape (compréhension, chaque agent appelé, rédaction). La réponse s'écrit au fur et à mesure. « Arrêter » annule vraiment le travail des agents ; « Suivre les agents en direct » ouvre l'atelier.
+- **Pied de réponse** : chaque réponse terminée, même ancienne, indique les agents qui ont travaillé (durée, ou erreur en rouge) et propose « Voir le déroulé ».
+- **Atelier des agents** : un panneau latéral (ou une pop-up) avec le graphe des échanges entre le superviseur et les 8 agents, la chronologie (où passe le temps), le journal et un inspecteur (ce que chaque agent a reçu et renvoyé). Il se rejoue étape par étape.
+- **Sources et fiabilité** : chaque chiffre repris d'un agent est souligné ; un clic ouvre l'agent qui l'a produit. Un encadré dit pour chaque information si elle est fiable, à vérifier ou indisponible.
+- **Erreurs** : un agent qui échoue est relancé ; s'il échoue encore, la réponse est livrée incomplète, avec ce qui manque et un bouton pour réessayer.
+- **Pièces jointes** : tableaux de clients, graphiques et brouillons d'email tels que les outils les renvoient.
+- **Historique** : les conversations sont gardées dans le navigateur ; on peut en commencer une nouvelle ou revenir à une ancienne.
 
 ## Agents Créés
 
@@ -262,6 +262,10 @@ Variables principales :
 ```text
 LLM_MODEL=claude-haiku-5-5
 LLM_TIMEOUT_SECONDS=15
+AGENT_TIMEOUT_S=15           # délai maximal d'un agent
+AGENT_RETRIES=1              # relances d'un agent qui échoue
+AGENT_RETRY_DELAY_S=1        # pause avant une relance
+CHAT_TIMEOUT_S=45            # délai maximal d'une question entière
 ANTHROPIC_API_KEY=...        # obligatoire : superviseur et agents
 GROQ_API_KEY=...             # micro : transcription de la voix (Whisper via Groq)
 GROQ_WHISPER_MODEL=whisper-large-v3-turbo
@@ -269,14 +273,7 @@ GROQ_WHISPER_MODEL=whisper-large-v3-turbo
 
 Le LLM est Claude Haiku (`claude-haiku-5-5`), choisi pour son coût. Groq ne sert plus qu'à la transcription audio (`POST /audio/transcribe`).
 
-Le LLM ne remplace pas les guardrails du projet : il choisit le workflow à lancer, mais les requêtes SQL passent toujours par `SQLTool`, les KPI par `KPITool`, les recommandations par `RetentionTool`, et les visuels par `VisualizationTool`.
-
-Services optionnels prévus dans `.env.example` :
-
-- `OPENAI_API_KEY` si vous voulez utiliser OpenAI à la place de Groq ;
-- `GOOGLE_API_KEY` et `HUGGINGFACE_API_KEY` pour de futurs embeddings ou rerankers ;
-- `PINECONE_API_KEY` pour remplacer plus tard le RAG local TF-IDF par un index vectoriel ;
-- `LANGFUSE_*` pour ajouter de l'observabilité lorsque l'intégration sera activée.
+Le LLM ne remplace pas les guardrails du projet : il choisit les agents et les outils, mais les requêtes SQL passent toujours par `SQLTool`, les KPI par `KPITool`, les recommandations par `RetentionTool`, et les visuels par `VisualizationTool`.
 
 ## Lancer Le Projet
 
@@ -302,6 +299,8 @@ make stop          # tout arrêter
 make app-stop app  # relancer seulement l'interface
 make api-stop api  # relancer seulement l'API (après une modification du backend)
 ```
+
+Pour une démonstration sans API ni clé Claude, ouvrir http://127.0.0.1:5173/?demo=normal (ou `retry`, `fail`, `timeout`) : l'interface rejoue un scénario enregistré, avec une relance, un agent en échec ou un délai dépassé. La question est pré-remplie ; elle part quand on l'envoie.
 
 Les journaux sont dans `logs/api.log` et `logs/app.log`. Si le port 5173 est déjà pris, `make app` indique quel processus l'occupe. Les ports se changent avec `make start APP_PORT=5174 API_PORT=8001`.
 

@@ -229,7 +229,7 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <div className="flex min-h-screen flex-col">
         <header className="grid grid-cols-2 items-center gap-x-6 gap-y-2 border-b border-line px-6 py-4 sm:grid-cols-[1fr_auto_1fr] lg:px-8">
-          <p className="col-span-2 text-center font-serif text-2xl font-semibold tracking-[-0.01em] sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:text-[28px]">
+          <p className="col-span-2 text-center font-serif text-[30px] font-semibold tracking-[-0.01em] sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:text-[36px]">
             Churn Retention <span className="font-normal italic">AI Agents</span>
           </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-start-1 sm:row-start-1">

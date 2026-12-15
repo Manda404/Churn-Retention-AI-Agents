@@ -24,7 +24,6 @@ const SUGGESTIONS = [
   "Pour le client le plus à risque : sa fiche, son score, ce qui l'explique et l'action de rétention à lui proposer",
   "Quelles stratégies pour les clients sensibles au prix ? Applique-les au client le plus prioritaire et rédige-lui un email de rétention",
 ];
-const DEMO_QUESTION = "Pourquoi la troisième risque de partir ?";
 
 const today = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 
@@ -39,6 +38,7 @@ function demoScenario(): Scenario | null {
 }
 
 const LAYOUT_KEY = "workshop-layout";
+const DRAFT_KEY = "draft";
 const newChatId = () => `chat-${Date.now()}`;
 
 function useWide() {
@@ -72,8 +72,9 @@ export default function App() {
   const turns = chats.find((chat) => chat.id === currentId)?.turns ?? [];
   const recent = [...chats].sort((a, b) => b.updatedAt - a.updatedAt);
   const [busy, setBusy] = useState(false);
-  // Loading the page never asks anything: the demo only fills in its question for the advisor to send.
-  const [input, setInput] = useState(demo ? DEMO_QUESTION : "");
+  // A reload brings back what the advisor was typing, and nothing else: the page never asks or fills in a question.
+  const [input, setInput] = useState(() => localStorage.getItem(DRAFT_KEY) ?? "");
+  useEffect(() => localStorage.setItem(DRAFT_KEY, input), [input]);
   const [openId, setOpenId] = useState<number | null>(null);
   const [focus, setFocus] = useState<Focus>({ agent: null });
   const [layout, setLayout] = useState<Layout>(() => (localStorage.getItem(LAYOUT_KEY) === "modal" ? "modal" : "panel"));

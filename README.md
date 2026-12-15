@@ -300,7 +300,7 @@ make app-stop app  # relancer seulement l'interface
 make api-stop api  # relancer seulement l'API (après une modification du backend)
 ```
 
-Pour une démonstration sans API ni clé Claude, ouvrir http://127.0.0.1:5173/?demo=normal (ou `retry`, `fail`, `timeout`) : l'interface rejoue un scénario enregistré, avec une relance, un agent en échec ou un délai dépassé. La question est pré-remplie ; elle part quand on l'envoie.
+Pour une démonstration sans API ni clé Claude, ouvrir http://127.0.0.1:5173/?demo=normal (ou `retry`, `fail`, `timeout`) : l'interface rejoue un scénario enregistré, avec une relance, un agent en échec ou un délai dépassé. N'importe quelle question lance le scénario.
 
 Les journaux sont dans `logs/api.log` et `logs/app.log`. Si le port 5173 est déjà pris, `make app` indique quel processus l'occupe. Les ports se changent avec `make start APP_PORT=5174 API_PORT=8001`.
 

@@ -1,27 +1,20 @@
 import { useEffect, useId, useState } from "react";
-import { AlertTriangle, Check, Copy } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 
-import type { AgentAnswer, Attachment, Row } from "@/api";
+import type { Attachment, Row } from "@/api";
 import { Button } from "@/components/ui/button";
-import { fullName, num, plainText, str } from "@/lib/customer";
+import { fullName, num, str } from "@/lib/customer";
 import { actionLabel, channelLabel, priorityLabel, regionLabel, segmentLabel } from "@/lib/labels";
 import { cn, formatInteger, formatMoney, formatPercent } from "@/lib/utils";
 
-/** One answer from the supervisor: its text, then the tools' data exactly as they returned it. */
-export function AnswerResult({ answer, onAsk }: { answer: AgentAnswer; onAsk: (text: string) => void }) {
+/** The tools' data attached to an answer, exactly as they returned it. */
+export function Attachments({ attachments, onAsk }: { attachments: Attachment[]; onAsk: (text: string) => void }) {
   return (
-    <div className="flex flex-col gap-4">
-      {answer.partial && (
-        <p className="flex items-center gap-2 rounded-item bg-warn-bg px-3 py-2 text-sm text-warn">
-          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          Réponse partielle : les agents n'ont pas pu tout terminer à temps.
-        </p>
-      )}
-      <p className="whitespace-pre-line text-[16px] leading-relaxed">{plainText(answer.answer)}</p>
-      {answer.attachments.map((attachment, index) => (
+    <>
+      {attachments.map((attachment, index) => (
         <AttachmentView key={`${attachment.kind}-${index}`} attachment={attachment} onAsk={onAsk} />
       ))}
-    </div>
+    </>
   );
 }
 

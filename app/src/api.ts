@@ -1,3 +1,5 @@
+import type { StreamEvent } from "@/lib/run";
+
 export type ChurnRetentionAIAgentsRow = Record<string, string | number | boolean | null | undefined>;
 
 export type Row = ChurnRetentionAIAgentsRow;
@@ -10,28 +12,7 @@ export type Attachment =
   | { kind: "sources"; title: string; data: Array<{ title: string; source: string }> }
   | { kind: "profile"; title: string; data: Row };
 
-export type AgentAnswer = {
-  conversation_id: string;
-  answer: string;
-  resolved: string | null;
-  attachments: Attachment[];
-  agents_used: string[];
-  partial: boolean;
-  state: Record<string, unknown>;
-};
-
-export type AgentExchange =
-  | { type: "call"; from: string; to: string; message: string; ts: number }
-  | { type: "return"; from: string; to: string; message: string; duration_ms: number; ts: number };
-
-export type AgentStep =
-  | AgentExchange
-  | { type: "resolved"; text: string }
-  | { type: "thought"; agent: string; text: string }
-  | { type: "tool"; agent: string; tool: string; summary: string; duration_ms: number; ts: number };
-
-export type AgentEvent = AgentStep | { type: "answer"; payload: AgentAnswer } | { type: "error"; message: string };
-
+export type { StreamEvent } from "@/lib/run";
 const API_BASE = import.meta.env.VITE_CHURN_RETENTION_AI_AGENTS_API_BASE_URL || "http://127.0.0.1:8000";
 
 export class ApiError extends Error {}
@@ -55,7 +36,7 @@ export async function ready(signal?: AbortSignal): Promise<{ status: string; llm
 export async function chatStream(
   message: string,
   conversationId: string | null,
-  onEvent: (event: AgentEvent) => void,
+  onEvent: (event: StreamEvent) => void,
   signal?: AbortSignal,
 ) {
   let response: Response;
@@ -81,14 +62,15 @@ export async function chatStream(
     const chunks = buffer.split("\n\n");
     buffer = chunks.pop() ?? "";
     for (const chunk of chunks) {
-      if (!chunk.startsWith("data: ")) continue;
-      // shortcut: bridges the new event contract to the current screen until the one-column conversation lands.
-      const event = JSON.parse(chunk.slice(6));
-      if (event.type === "answer") onEvent({ type: "answer", payload: event });
-      else if (event.type === "think" && event.topic === "understanding") onEvent({ type: "resolved", text: event.message });
-      else if (event.type === "call" || event.type === "return" || (event.type === "error" && !event.from)) onEvent(event);
+      if (chunk.startsWith("data: ")) onEvent(JSON.parse(chunk.slice(6)) as StreamEvent);
     }
   }
+}
+
+/** POST /chat/stream/{id}/cancel: the agents stop and the stream ends with a `cancelled` event. */
+export async function cancelRequest(requestId: string) {
+  const response = await fetch(`${API_BASE}/chat/stream/${encodeURIComponent(requestId)}/cancel`, { method: "POST" });
+  return response.ok;
 }
 
 /** POST /audio/transcribe: the advisor's recorded question, returned as text (Whisper on Groq). */

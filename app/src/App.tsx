@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { MotionConfig } from "framer-motion";
 
-import { chatStream, ready, type AgentEvent } from "@/api";
-import { NODES, SPECIALISTS } from "@/components/AgentGraph";
-import { AgentRun } from "@/components/AgentRun";
+import { cancelRequest, chatStream, ready } from "@/api";
 import { Conversation, type Turn } from "@/components/Conversation";
 import { Button } from "@/components/ui/button";
 import { VoiceButton } from "@/components/VoiceButton";
+import { NODES, SPECIALISTS, SUP } from "@/lib/agents";
+import { playDemo, scenarioEvents, SCENARIOS, TOP_QUESTION, topTenEvents, type Scenario } from "@/lib/demo";
+import type { StreamEvent } from "@/lib/run";
 import { cn } from "@/lib/utils";
 
 const NO_KEY_MESSAGE = "Clé Claude absente : les agents ne peuvent pas travailler.";
@@ -17,39 +18,37 @@ const SUGGESTIONS = [
   "Le churn par segment, en graphique",
   "Quelles stratégies pour les clients sensibles au prix ?",
 ];
+const DEMO_QUESTION = "Pourquoi la troisième risque de partir ?";
 
 const today = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 
-type Status = "loading" | "ok" | "missing_key" | "unreachable";
+type Status = "loading" | "ok" | "missing_key" | "unreachable" | "demo";
+type Running = { turnId: number; controller: AbortController; requestId: string | null };
 
-function errorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback;
+/** ?demo=normal|retry|fail|timeout (or VITE_DEMO=1) replays the maquette's scenarios without the API. */
+function demoScenario(): Scenario | null {
+  const asked = new URLSearchParams(window.location.search).get("demo") ?? (import.meta.env.VITE_DEMO ? "normal" : null);
+  if (asked === null) return null;
+  return asked in SCENARIOS ? (asked as Scenario) : "normal";
 }
 
+const isEnd = (event: StreamEvent) => event.type === "answer" || event.type === "cancelled" || (event.type === "error" && !event.from);
+const errorMessage = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
 
-function useWide() {
-  const query = "(min-width: 1024px)";
-  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const media = window.matchMedia(query);
-    const update = () => setWide(media.matches);
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-  return wide;
-}
-
 export default function App() {
-  const [status, setStatus] = useState<Status>("loading");
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [demo] = useState(demoScenario);
+  const [status, setStatus] = useState<Status>(demo ? "demo" : "loading");
+  const [turns, setTurns] = useState<Turn[]>(() => (demo ? [{ id: 1, question: TOP_QUESTION, events: topTenEvents(), startedAt: 0 }] : []));
   const [busy, setBusy] = useState(false);
+  const [input, setInput] = useState("");
+  const [openId, setOpenId] = useState<number | null>(null);
   const conversationId = useRef<string | null>(null);
-  const abort = useRef<AbortController | null>(null);
-  const wide = useWide();
+  const running = useRef<Running | null>(null);
+  const field = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (demo) return;
     const controller = new AbortController();
     ready(controller.signal)
       .then((health) => setStatus(health.llm === "ok" ? "ok" : "missing_key"))
@@ -57,47 +56,95 @@ export default function App() {
         if (!isAbort(error)) setStatus("unreachable");
       });
     return () => controller.abort();
-  }, []);
+  }, [demo]);
 
-  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => () => running.current?.controller.abort(), []);
 
   const ask = useCallback(
     (question: string) => {
       const text = question.trim();
-      if (!text || busy) return;
-      const controller = new AbortController();
-      abort.current = controller;
+      if (!text || running.current) return;
       const id = Date.now();
-      const update = (change: (turn: Turn) => Turn) => setTurns((all) => all.map((turn) => (turn.id === id ? change(turn) : turn)));
-      const push = (event: AgentEvent) =>
-        update((turn) => ({
-          ...turn,
-          events: [...turn.events, event],
-          answer: event.type === "answer" ? event.payload : turn.answer,
-          error: event.type === "error" ? event.message : turn.error,
-        }));
+      const startedAt = performance.now();
+      const controller = new AbortController();
+      const now = () => Math.round((performance.now() - startedAt) / 10) / 100;
+      const push = (event: StreamEvent) => setTurns((all) => all.map((turn) => (turn.id === id ? { ...turn, events: [...turn.events, event] } : turn)));
+      // When the stream ends without saying how (network cut, abort), the turn still gets an ending.
+      const end = (event: StreamEvent) =>
+        setTurns((all) => all.map((turn) => (turn.id !== id || turn.events.some(isEnd) ? turn : { ...turn, events: [...turn.events, event] })));
 
-      setTurns((all) => [...all, { id, question: text, events: [] }]);
-      setSelectedId(id);
+      running.current = { turnId: id, controller, requestId: null };
+      setTurns((all) => [...all, { id, question: text, events: [], startedAt }]);
       setBusy(true);
-      chatStream(
-        text,
-        conversationId.current,
-        (event) => {
-          if (event.type === "answer") conversationId.current = event.payload.conversation_id;
-          push(event);
-        },
-        controller.signal,
-      )
-        .then(() => update((turn) => (turn.answer || turn.error ? turn : { ...turn, error: INTERRUPTED, events: [...turn.events, { type: "error", message: INTERRUPTED }] })))
-        .catch((error) => push({ type: "error", message: isAbort(error) ? "Question arrêtée." : errorMessage(error, "La réponse n'a pas pu être obtenue.") }))
-        .finally(() => setBusy(false));
+      setOpenId((open) => (open === null ? null : id));
+
+      const source = demo
+        ? playDemo(scenarioEvents(demo), push, controller.signal)
+        : chatStream(
+            text,
+            conversationId.current,
+            (event) => {
+              if (running.current && !running.current.requestId) running.current.requestId = event.request_id ?? null;
+              if (event.type === "answer" && event.conversation_id) conversationId.current = event.conversation_id;
+              push(event);
+            },
+            controller.signal,
+          );
+      source
+        .then(() => end(controller.signal.aborted ? { type: "cancelled", t: now() } : { type: "error", code: "interrupted", message: INTERRUPTED, t: now() }))
+        .catch((error) =>
+          end(
+            isAbort(error)
+              ? { type: "cancelled", t: now() }
+              : { type: "error", code: "failed", message: errorMessage(error, "La réponse n'a pas pu être obtenue."), t: now() },
+          ),
+        )
+        .finally(() => {
+          running.current = null;
+          setBusy(false);
+        });
     },
-    [busy],
+    [demo],
   );
 
-  const selected = turns.find((turn) => turn.id === selectedId) ?? turns.at(-1) ?? null;
-  const composer = <Composer busy={busy} onAsk={ask} onStop={() => abort.current?.abort()} landing={!turns.length} />;
+  /** "Arrêter": the backend cancels the agents and ends the stream; the browser gives up waiting after 3 s. */
+  const stop = useCallback(() => {
+    const current = running.current;
+    if (!current) return;
+    if (!current.requestId) {
+      current.controller.abort();
+      return;
+    }
+    cancelRequest(current.requestId).catch(() => current.controller.abort());
+    setTimeout(() => current.controller.abort(), 3000);
+  }, []);
+
+  const edit = useCallback((question: string) => {
+    setInput(question);
+    field.current?.focus();
+  }, []);
+
+  // The demo plays its scenario on arrival (a timer, so React's double mount in development starts it once).
+  useEffect(() => {
+    if (!demo) return;
+    const timer = setTimeout(() => ask(DEMO_QUESTION), 300);
+    return () => clearTimeout(timer);
+  }, [demo, ask]);
+
+  const composer = (
+    <Composer
+      inputRef={field}
+      value={input}
+      onChange={setInput}
+      busy={busy}
+      landing={!turns.length}
+      onStop={stop}
+      onSubmit={() => {
+        ask(input);
+        setInput("");
+      }}
+    />
+  );
 
   return (
     <MotionConfig reducedMotion="user">
@@ -107,7 +154,7 @@ export default function App() {
             Churn Retention <span className="font-normal italic">AI Agents</span>
           </p>
           <p className="text-[15px] text-muted first-letter:uppercase sm:col-start-1 sm:row-start-1">{today}</p>
-          <StatusLine status={status} />
+          <StatusLine status={status} scenario={demo} />
         </header>
 
         {status === "missing_key" && (
@@ -119,45 +166,29 @@ export default function App() {
         {!turns.length ? (
           <Landing composer={composer} onAsk={ask} disabled={busy} />
         ) : (
-          <div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
-            <main className="flex min-w-0 flex-col lg:border-r lg:border-line">
-              <div className="flex-1 px-4 py-6 sm:px-7">
-                <div className="mx-auto max-w-[760px]">
-                  <Conversation turns={turns} selectedId={selected?.id ?? null} onSelect={setSelectedId} onAsk={ask} />
-                  {!wide && selected && (
-                    <details className="mt-8 rounded-card border border-line bg-paper-soft px-4 py-3">
-                      <summary className="min-h-10 cursor-pointer content-center text-[15px] font-semibold">Voir les agents au travail</summary>
-                      <div className="mt-3">
-                        <AgentRun run={selected} />
-                      </div>
-                    </details>
-                  )}
-                </div>
+          <main className="flex flex-1 flex-col">
+            <div className="flex-1 px-4 pb-6 pt-7 sm:px-6">
+              <div className="mx-auto w-full max-w-[820px]">
+                <Conversation turns={turns} openId={openId} onAsk={ask} onStop={stop} onEdit={edit} onOpen={(id) => setOpenId(id)} />
               </div>
-              <div className="sticky bottom-0 border-t border-line bg-surface px-4 py-3 sm:px-7">
-                <div className="mx-auto max-w-[760px]">{composer}</div>
-              </div>
-            </main>
-            {wide && selected && (
-              <aside aria-label="Les agents au travail" className="bg-paper-soft">
-                <div className="sticky top-0 max-h-screen overflow-y-auto px-6 py-6">
-                  <AgentRun run={selected} />
-                </div>
-              </aside>
-            )}
-          </div>
+            </div>
+            <div className="sticky bottom-0 border-t border-line bg-surface px-4 py-3 sm:px-6">
+              <div className="mx-auto max-w-[820px]">{composer}</div>
+            </div>
+          </main>
         )}
       </div>
     </MotionConfig>
   );
 }
 
-function StatusLine({ status }: { status: Status }) {
+function StatusLine({ status, scenario }: { status: Status; scenario: Scenario | null }) {
   const [dot, text] = {
     loading: ["bg-line-strong", "Connexion…"],
     ok: ["bg-ok", "Claude Haiku · 9 agents prêts"],
     missing_key: ["bg-risk-high", "Clé Claude absente"],
     unreachable: ["bg-risk-high", "API injoignable"],
+    demo: ["bg-flow-call", `Mode démo, sans API · ${scenario ? SCENARIOS[scenario] : ""}`],
   }[status];
   return (
     <p className="flex items-center justify-self-end gap-2 text-sm text-muted sm:col-start-3 sm:row-start-1">
@@ -174,7 +205,7 @@ function Landing({ composer, onAsk, disabled }: { composer: JSX.Element; onAsk: 
         <div className="text-center">
           <h1 className="text-balance font-serif text-[40px] font-normal leading-tight tracking-[-0.02em] sm:text-[48px]">Que veux-tu savoir aujourd'hui ?</h1>
           <p className="mx-auto mt-3 max-w-[52ch] text-[17px] text-muted">
-            Pose ta question. Le Superviseur répartit le travail entre les agents, et tu les vois collaborer en direct.
+            Pose ta question. Le Superviseur répartit le travail entre les agents, et tu peux suivre leur déroulé en direct.
           </p>
         </div>
         {composer}
@@ -185,7 +216,7 @@ function Landing({ composer, onAsk, disabled }: { composer: JSX.Element; onAsk: 
               type="button"
               disabled={disabled}
               onClick={() => onAsk(suggestion)}
-              className="min-h-10 rounded-full border border-[#D8CFC1] bg-surface px-4 text-[15px] transition-colors hover:border-line-strong hover:bg-paper-soft disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-11 rounded-full border border-[#D8CFC1] bg-surface px-4 text-[15px] transition-colors hover:border-line-strong hover:bg-paper-soft disabled:cursor-not-allowed disabled:opacity-50"
             >
               {suggestion}
             </button>
@@ -196,7 +227,7 @@ function Landing({ composer, onAsk, disabled }: { composer: JSX.Element; onAsk: 
             L'équipe, sur Claude Haiku
           </h2>
           <dl className="mt-3 grid gap-x-8 gap-y-2.5 text-sm sm:grid-cols-2">
-            {["SupervisorAgent", ...SPECIALISTS].map((id) => (
+            {[SUP, ...SPECIALISTS].map((id) => (
               <div key={id} className="flex gap-2">
                 <dt className="w-[92px] shrink-0 font-semibold">{NODES[id].name}</dt>
                 <dd className="text-muted">{NODES[id].role}</dd>
@@ -209,16 +240,23 @@ function Landing({ composer, onAsk, disabled }: { composer: JSX.Element; onAsk: 
   );
 }
 
-function Composer({ busy, onAsk, onStop, landing }: { busy: boolean; onAsk: (text: string) => void; onStop: () => void; landing: boolean }) {
-  const [input, setInput] = useState("");
+type ComposerProps = {
+  inputRef: RefObject<HTMLInputElement>;
+  value: string;
+  onChange: (value: string) => void;
+  busy: boolean;
+  landing: boolean;
+  onSubmit: () => void;
+  onStop: () => void;
+};
+
+function Composer({ inputRef, value, onChange, busy, landing, onSubmit, onStop }: ComposerProps) {
   const [voiceError, setVoiceError] = useState<string | null>(null);
-  const field = useRef<HTMLInputElement>(null);
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!input.trim() || busy) return;
-    onAsk(input);
-    setInput("");
+    if (!value.trim() || busy) return;
+    onSubmit();
   }
 
   return (
@@ -234,9 +272,9 @@ function Composer({ busy, onAsk, onStop, landing }: { busy: boolean; onAsk: (tex
         </label>
         <input
           id="ask"
-          ref={field}
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
+          ref={inputRef}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
           placeholder={landing ? "Ex. : les 10 clients les plus à risque…" : "Continue la conversation…"}
           autoComplete="off"
           autoFocus={landing}
@@ -250,16 +288,19 @@ function Composer({ busy, onAsk, onStop, landing }: { busy: boolean; onAsk: (tex
           onError={setVoiceError}
           onText={(text) => {
             // The transcript lands in the field so the advisor can check it before sending.
-            setInput(text);
-            field.current?.focus();
+            onChange(text);
+            inputRef.current?.focus();
           }}
         />
         {busy ? (
           <Button type="button" variant="dark" onClick={onStop}>
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+              <rect x="2" y="2" width="8" height="8" rx="1.5" fill="currentColor" />
+            </svg>
             Arrêter
           </Button>
         ) : (
-          <Button type="submit" variant="dark" disabled={!input.trim()}>
+          <Button type="submit" variant="dark" disabled={!value.trim()}>
             Demander
           </Button>
         )}

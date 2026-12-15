@@ -1,23 +1,29 @@
-import { useEffect, useRef } from "react";
-import { AlertTriangle, Workflow } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AlertTriangle } from "lucide-react";
 
-import type { AgentAnswer } from "@/api";
-import { AnswerResult } from "@/components/AnswerResult";
-import type { Run } from "@/components/AgentRun";
+import type { Attachment } from "@/api";
+import { Attachments } from "@/components/AnswerResult";
 import { Button } from "@/components/ui/button";
+import { nodeName } from "@/lib/agents";
+import { plainText } from "@/lib/customer";
+import { seconds, view, type Phase, type RunView, type StreamEvent } from "@/lib/run";
 import { cn } from "@/lib/utils";
 
-export type Turn = Run & { answer?: AgentAnswer; error?: string };
+export type Turn = { id: number; question: string; events: StreamEvent[]; startedAt: number };
 
-type Props = {
-  turns: Turn[];
-  selectedId: number | null;
-  onSelect: (id: number) => void;
+/** What the conversation can ask the page to do. */
+export type TurnActions = {
   onAsk: (text: string) => void;
+  onStop: (turnId: number) => void;
+  onEdit: (text: string) => void;
+  /** Open the agents' workshop on this turn, optionally on one agent and one field of what it returned. */
+  onOpen: (turnId: number, focus?: { agent: string; field?: string; source?: number }) => void;
 };
 
-/** The conversation thread: each question, what the supervisor understood, then the answer. */
-export function Conversation({ turns, selectedId, onSelect, onAsk }: Props) {
+type Props = TurnActions & { turns: Turn[]; openId: number | null; renderAnswer?: (turn: Turn, run: RunView) => ReactNode };
+
+/** The conversation, in one column: each question, then the AI's live progress and its answer. */
+export function Conversation({ turns, openId, ...actions }: Props) {
   const last = useRef<HTMLLIElement>(null);
   const count = turns.length;
   useEffect(() => {
@@ -25,48 +31,268 @@ export function Conversation({ turns, selectedId, onSelect, onAsk }: Props) {
   }, [count]);
 
   return (
-    <ol aria-label="Conversation" className="flex flex-col gap-8">
-      {turns.map((turn, index) => {
-        const resolved = turn.events.find((event) => event.type === "resolved");
-        const selected = turn.id === selectedId;
-        return (
-          <li key={turn.id} ref={index === count - 1 ? last : undefined} className="flex scroll-mt-6 flex-col gap-3">
-            <div className="flex flex-col items-end gap-1">
-              <p className="max-w-[85%] rounded-[16px_16px_4px_16px] bg-ink px-4 py-[11px] text-base leading-snug text-surface">{turn.question}</p>
-              {resolved?.type === "resolved" && (
-                <p className="text-sm text-muted">
-                  compris : <span className="font-semibold text-ink">{resolved.text}</span>
-                </p>
-              )}
-            </div>
+    <ol aria-label="Conversation" className="flex flex-col gap-[18px]">
+      {turns.map((turn, index) => (
+        <li key={turn.id} ref={index === count - 1 ? last : undefined} className="flex scroll-mt-6 flex-col gap-[18px]">
+          <TurnView turn={turn} open={turn.id === openId} {...actions} />
+        </li>
+      ))}
+    </ol>
+  );
+}
 
-            <div className={cn("rounded-card border bg-surface px-5 py-4", selected ? "border-line-strong" : "border-line")}>
-              {turn.answer ? (
-                <AnswerResult answer={turn.answer} onAsk={onAsk} />
-              ) : turn.error ? (
-                <div role="alert" className="flex flex-wrap items-center gap-3 text-warn">
-                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="min-w-0 flex-1">{turn.error}</span>
-                  <Button variant="outline" onClick={() => onAsk(turn.question)}>
-                    Reposer la question
-                  </Button>
-                </div>
-              ) : (
-                <p className="flex items-center gap-2 text-muted" aria-live="polite">
-                  <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-flow-call-strong motion-reduce:animate-none" />
-                  Les agents travaillent…
-                </p>
-              )}
-              <div className="mt-3 flex justify-end">
-                  <Button variant="ghost" aria-pressed={selected} className={cn("min-h-9 text-sm", selected ? "text-ink" : "text-muted")} onClick={() => onSelect(turn.id)}>
-                    <Workflow className="h-4 w-4" aria-hidden="true" />
-                    {selected ? "Déroulé affiché" : "Voir le déroulé"}
-                  </Button>
-                </div>
+function TurnView({ turn, open, onAsk, onStop, onEdit, onOpen, renderAnswer }: TurnActions & { turn: Turn; open: boolean; renderAnswer?: Props["renderAnswer"] }) {
+  const run = useMemo(() => view(turn.events), [turn.events]);
+  const running = run.outcome === "running";
+  const elapsed = useElapsed(turn.startedAt, running, run.elapsed);
+  const writing = run.phases.some((phase) => phase.id === "write");
+  const showOpen = () => onOpen(turn.id);
+
+  return (
+    <>
+      <div className="mt-1.5 flex flex-col items-end gap-1 self-end">
+        <p className="max-w-[85%] rounded-[14px_14px_4px_14px] bg-ink px-4 py-[11px] text-base leading-snug text-surface">{turn.question}</p>
+        {run.resolved && (
+          <p className="text-[13px] text-muted">
+            compris : <span className="font-semibold text-ink">{run.resolved}</span>
+          </p>
+        )}
+      </div>
+
+      <div className="flex items-start gap-3.5">
+        <Avatar outcome={run.outcome} onClick={showOpen} />
+        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusPill run={run} elapsed={elapsed} open={open} onClick={showOpen} />
+            {running && <StopButton onClick={() => onStop(turn.id)} />}
+          </div>
+          <Strip phases={run.phases} />
+
+          {renderAnswer ? (
+            renderAnswer(turn, run)
+          ) : (
+            <AnswerBox run={run} onAsk={onAsk} />
+          )}
+
+          {run.outcome === "stopped" && (
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 rounded-xl border border-[#DDD4C6] bg-[#F1ECE3] px-3.5 py-3">
+              <span className="min-w-[240px] flex-1 text-[15px] text-[#3A3631]">{stoppedNote(run, writing)}</span>
+              <Button variant="dark" onClick={() => onAsk(turn.question)}>
+                Relancer la demande
+              </Button>
+              <Button variant="outline" onClick={() => onEdit(turn.question)}>
+                Modifier la question
+              </Button>
             </div>
+          )}
+          {run.outcome === "failed" && (
+            <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E2A49C] bg-[#FBE9E7] px-3.5 py-3 text-[#7A1F17]">
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1">{run.fatal}</span>
+              <Button variant="outline" onClick={() => onAsk(turn.question)}>
+                Reposer la question
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** The answer as it is written (live tokens, then the final text), and the data the agents attached. */
+export function AnswerBox({ run, onAsk, children }: { run: RunView; onAsk: (text: string) => void; children?: ReactNode }) {
+  const running = run.outcome === "running";
+  const text = run.answer?.text ?? run.draft;
+  if (!text && running) {
+    return (
+      <div className="flex flex-col gap-[9px] px-0.5 py-1" aria-hidden="true">
+        <div className="skeleton h-3.5 w-[88%]" />
+        <div className="skeleton h-3.5 w-[70%]" />
+      </div>
+    );
+  }
+  if (!text) return null;
+  const attachments = (run.answer?.attachments ?? []) as Attachment[];
+  return (
+    <div aria-live="polite" aria-busy={running} className="flex flex-col gap-3 rounded-card border border-line bg-surface px-[18px] py-4 text-base leading-[1.55]">
+      <p className="whitespace-pre-line">
+        {children ?? plainText(text)}
+        {running && <span aria-hidden="true" className="caret ml-0.5 inline-block h-[1.05em] w-0.5 translate-y-[3px] bg-ink" />}
+      </p>
+      {attachments.length > 0 && <Attachments attachments={attachments} onAsk={onAsk} />}
+    </div>
+  );
+}
+
+function stoppedNote(run: RunView, writing: boolean) {
+  if (writing) return "Réponse interrompue avant la fin : la rédaction a été coupée.";
+  const halted = run.phases.find((phase) => phase.state === "halt" && phase.agent && phase.id !== "understand");
+  if (halted?.agent) return `Demande arrêtée pendant le travail de l'agent ${nodeName(halted.agent)} : aucune réponse n'a été rédigée.`;
+  return "Demande arrêtée avant la réponse : aucune réponse n'a été rédigée.";
+}
+
+/** Seconds since the question, ticking while the agents work; the run's own total once it is over. */
+function useElapsed(startedAt: number, running: boolean, total: number) {
+  const [now, setNow] = useState(() => performance.now());
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => setNow(performance.now()), 100);
+    return () => clearInterval(timer);
+  }, [running]);
+  return running ? Math.max(0, (now - startedAt) / 1000) : total;
+}
+
+// --- The AI's avatar and status ------------------------------------------------------------------
+
+const SPARK = "M9 1.5c.6 3.6 2.9 5.9 6.5 6.5-3.6.6-5.9 2.9-6.5 6.5C8.4 10.9 6.1 8.6 2.5 8 6.1 7.4 8.4 5.1 9 1.5Z";
+
+function Avatar({ outcome, onClick }: { outcome: RunView["outcome"]; onClick: () => void }) {
+  const badge = {
+    running: null,
+    done: { bg: "bg-flow-reply", label: "terminé", icon: <path d="m1.5 4.7 2 2 4-4.4" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /> },
+    partial: { bg: "bg-[#B3261E]", label: "réponse partielle", icon: null },
+    failed: { bg: "bg-[#B3261E]", label: "échec", icon: null },
+    stopped: { bg: "bg-muted", label: "arrêté", icon: <rect x="1" y="1" width="7" height="7" rx="1" fill="#fff" /> },
+  }[outcome];
+  return (
+    <button type="button" onClick={onClick} aria-label="Voir le déroulé des agents" className="relative h-11 w-11 flex-none rounded-full">
+      <span className="absolute inset-1 flex items-center justify-center rounded-full bg-ink">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+          <path d={SPARK} fill="none" stroke="#FFFDF9" strokeWidth="1.5" strokeLinejoin="round" />
+        </svg>
+      </span>
+      {outcome === "running" && (
+        <svg className="spin absolute inset-0" width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+          <circle cx="22" cy="22" r="20" fill="none" stroke="#E7DCCB" strokeWidth="3" />
+          <path d="M22 2a20 20 0 0 1 20 20" fill="none" stroke="#C9750F" strokeWidth="3" strokeLinecap="round" />
+        </svg>
+      )}
+      {badge && (
+        <span
+          className={cn("absolute bottom-0 right-0 flex h-4 w-4 items-center justify-center rounded-full border-2 border-paper text-[11px] font-bold leading-none text-white", badge.bg)}
+          title={badge.label}
+        >
+          {badge.icon ? (
+            <svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true">
+              {badge.icon}
+            </svg>
+          ) : (
+            "!"
+          )}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function StatusPill({ run, elapsed, open, onClick }: { run: RunView; elapsed: number; open: boolean; onClick: () => void }) {
+  const running = run.outcome === "running";
+  const errorNow = running && run.current?.type === "error";
+  const bad = errorNow || run.outcome === "partial" || run.outcome === "failed";
+  const color = run.outcome === "stopped" ? "text-[#4A453E]" : bad ? "text-[#9B2C22]" : running ? "text-flow-call-text" : "text-flow-reply";
+  const box =
+    run.outcome === "stopped"
+      ? "border-[#DDD4C6] bg-[#F1ECE3]"
+      : errorNow
+        ? "border-[#E2A49C] bg-[#FBE9E7]"
+        : running
+          ? "border-[#E7DCCB] bg-surface"
+          : "border-transparent bg-transparent px-0";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={open}
+      className={cn("group flex min-h-11 flex-wrap items-center gap-2 rounded-full border py-1.5 pl-3 pr-3.5 text-left text-sm", box)}
+    >
+      {running && <span aria-hidden="true" className="dot-live h-2 w-2 rounded-full bg-flow-call" />}
+      <span className={cn("font-semibold", color)} aria-live="polite">
+        {run.status}
+      </span>
+      <span className="tnum text-muted">
+        · {run.counter} · {seconds(elapsed)}
+      </span>
+      <span className="text-action group-hover:underline">Voir le déroulé</span>
+    </button>
+  );
+}
+
+function StopButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-h-11 items-center gap-[7px] rounded-full border border-line-strong bg-transparent px-3.5 text-sm hover:bg-surface"
+    >
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+        <rect x="2" y="2" width="8" height="8" rx="1.5" fill="currentColor" />
+      </svg>
+      Arrêter
+    </button>
+  );
+}
+
+// --- The progress strip --------------------------------------------------------------------------
+
+const CHIP: Record<Phase["state"], { box: string; meta: string; link: string }> = {
+  run: { box: "border-[#E7C79A] bg-flow-call-bg", meta: "text-flow-call-text", link: "dash-call dash-flow" },
+  ok: { box: "border-[#C9DCCD] bg-surface", meta: "text-flow-reply", link: "bg-flow-trail" },
+  err: { box: "border-[#E2A49C] bg-[#FBE9E7]", meta: "text-[#9B2C22]", link: "bg-[#E2A49C]" },
+  halt: { box: "border-[#CFC5B5] bg-[#F1ECE3]", meta: "text-[#4A453E]", link: "bg-[#CFC5B5]" },
+};
+
+function Strip({ phases }: { phases: Phase[] }) {
+  if (!phases.length) return null;
+  return (
+    <ul aria-label="Étapes des agents" className="flex flex-wrap items-center gap-y-2">
+      {phases.map((phase, index) => {
+        const look = CHIP[phase.state];
+        return (
+          <li key={phase.id} className="chip-in inline-flex items-center">
+            {index > 0 && <span aria-hidden="true" className={cn("mx-[3px] h-0.5 w-[22px]", look.link)} />}
+            <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px]", look.box)}>
+              <ChipIcon state={phase.state} />
+              <span className="font-semibold">{phase.label}</span>
+              {phase.tool && <span className="font-mono text-[11px] text-muted">{phase.tool}</span>}
+              <span className={cn("tnum", look.meta)}>{phase.meta}</span>
+            </span>
           </li>
         );
       })}
-    </ol>
+    </ul>
+  );
+}
+
+function ChipIcon({ state }: { state: Phase["state"] }) {
+  if (state === "run") {
+    return (
+      <svg className="spin" width="12" height="12" viewBox="0 0 12 12" aria-label="en cours">
+        <circle cx="6" cy="6" r="4.5" fill="none" stroke="#E7DCCB" strokeWidth="2" />
+        <path d="M6 1.5a4.5 4.5 0 0 1 4.5 4.5" fill="none" stroke="#C9750F" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (state === "ok") {
+    return (
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-label="terminé">
+        <circle cx="6" cy="6" r="6" fill="#2F7550" />
+        <path d="m3.3 6.2 1.8 1.8 3.6-3.9" fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (state === "err") {
+    return (
+      <span aria-label="erreur" className="inline-flex h-3 w-3 items-center justify-center rounded-full bg-[#B3261E] text-[9px] font-bold leading-none text-white">
+        !
+      </span>
+    );
+  }
+  return (
+    <span aria-label="interrompu" className="inline-flex h-3 w-3 items-center justify-center rounded-full bg-[#8C8377]">
+      <svg width="6" height="6" viewBox="0 0 6 6" aria-hidden="true">
+        <rect width="6" height="6" rx="1" fill="#fff" />
+      </svg>
+    </span>
   );
 }

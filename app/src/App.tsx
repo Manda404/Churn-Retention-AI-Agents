@@ -66,14 +66,14 @@ export default function App() {
       : restore(localStorage.getItem(CHATS_KEY)),
   );
   // A reload goes back where the advisor was: the conversation they had open, or the home page if it was a new one.
+  // The demo keeps its own key: its conversations are never stored, so only "demo" or the home page can come back.
+  const currentKey = demo ? `demo-${CURRENT_KEY}` : CURRENT_KEY;
   const [currentId, setCurrentId] = useState(() => {
-    if (demo) return "demo";
-    const saved = localStorage.getItem(CURRENT_KEY);
+    const saved = localStorage.getItem(currentKey);
+    if (demo) return saved === null || saved === "demo" ? "demo" : newChatId();
     return chats.some((chat) => chat.id === saved) ? saved! : newChatId();
   });
-  useEffect(() => {
-    if (!demo) localStorage.setItem(CURRENT_KEY, currentId);
-  }, [currentId, demo]);
+  useEffect(() => localStorage.setItem(currentKey, currentId), [currentKey, currentId]);
   const current = useRef(currentId);
   current.current = currentId;
   const chatsNow = useRef(chats);

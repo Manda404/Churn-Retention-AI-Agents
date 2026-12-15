@@ -15,38 +15,14 @@ import { cn } from "@/lib/utils";
 
 const NO_KEY_MESSAGE = "Clé Claude absente : les agents ne peuvent pas travailler.";
 const INTERRUPTED = "La réponse a été interrompue.";
-/** Ready-made questions, from one agent to the whole team. */
+// Ordered by length: the short ones reach one agent, the last two the whole team.
 const SUGGESTIONS = [
-  {
-    level: "Simple",
-    hint: "un agent",
-    questions: [
-      { text: "Combien de clients avons-nous ?", agents: "Données" },
-      { text: "Les 10 clients les plus à risque", agents: "Données" },
-    ],
-  },
-  {
-    level: "Intermédiaire",
-    hint: "un ou deux agents",
-    questions: [
-      { text: "Le taux de churn par segment, en graphique", agents: "Indicateurs" },
-      { text: "Pourquoi le client le plus à risque risque-t-il de partir ?", agents: "Données · Explication" },
-    ],
-  },
-  {
-    level: "Complète",
-    hint: "toute l'équipe",
-    questions: [
-      {
-        text: "Pour le client le plus à risque : sa fiche, son score, ce qui l'explique et l'action de rétention à lui proposer",
-        agents: "Données · Profil · Prédiction · Explication · Conseil",
-      },
-      {
-        text: "Quelles stratégies pour les clients sensibles au prix ? Applique-les au client le plus prioritaire et rédige-lui un email de rétention",
-        agents: "Stratégie · Données · Conseil · Email",
-      },
-    ],
-  },
+  "Combien de clients avons-nous ?",
+  "Les 10 clients les plus à risque",
+  "Le taux de churn par segment, en graphique",
+  "Pourquoi le client le plus à risque risque-t-il de partir ?",
+  "Pour le client le plus à risque : sa fiche, son score, ce qui l'explique et l'action de rétention à lui proposer",
+  "Quelles stratégies pour les clients sensibles au prix ? Applique-les au client le plus prioritaire et rédige-lui un email de rétention",
 ];
 const DEMO_QUESTION = "Pourquoi la troisième risque de partir ?";
 
@@ -329,40 +305,20 @@ function Landing({ composer, onAsk, disabled, chats, currentId, onPick }: Landin
           </p>
         </div>
         {composer}
-        <section aria-labelledby="examples" className="flex flex-col gap-3">
-          <h2 id="examples" className="sr-only">
-            Questions d'exemple, de la plus simple à la plus complète
-          </h2>
-          {SUGGESTIONS.map((group, index) => (
-            <div key={group.level} className="grid gap-x-4 gap-y-2 sm:grid-cols-[132px_1fr]">
-              <p className="flex items-baseline gap-2 pt-3 sm:flex-col sm:gap-0.5">
-                <span className="text-sm font-semibold text-ink">
-                  <span aria-hidden="true" className="mr-1.5 tracking-[2px] text-flow-call">
-                    {"●".repeat(index + 1)}
-                    <span className="text-line-strong">{"●".repeat(2 - index)}</span>
-                  </span>
-                  {group.level}
-                </span>
-                <span className="text-[13px] text-muted">{group.hint}</span>
-              </p>
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {group.questions.map((question) => (
-                  <li key={question.text} className="flex">
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => onAsk(question.text)}
-                      className="flex min-h-11 w-full flex-col items-start gap-1 rounded-item border border-[#D8CFC1] bg-surface px-4 py-3 text-left transition-colors hover:border-line-strong hover:bg-paper-soft disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <span className="text-[15px] leading-snug">{question.text}</span>
-                      <span className="text-[12.5px] text-muted">{question.agents}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
+        <ul aria-label="Questions d'exemple" className="mx-auto flex max-w-[860px] flex-wrap justify-center gap-2.5">
+          {SUGGESTIONS.map((suggestion) => (
+            <li key={suggestion} className="flex">
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => onAsk(suggestion)}
+                className="min-h-11 rounded-full border border-[#D8CFC1] bg-surface px-4 py-2 text-center text-[15px] leading-snug transition-colors hover:border-line-strong hover:bg-paper-soft disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {suggestion}
+              </button>
+            </li>
           ))}
-        </section>
+        </ul>
         {chats.length > 0 && (
           <section aria-labelledby="recent" className="mt-2 border-t border-line pt-6">
             <h2 id="recent" className="mb-2 text-sm font-semibold text-[#4A453E]">

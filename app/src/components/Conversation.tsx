@@ -83,8 +83,10 @@ function TurnView({
           <div className="flex flex-wrap items-center gap-2">
             <StatusPill run={run} elapsed={elapsed} open={open} onClick={showOpen} />
             {running && <StopButton onClick={() => onStop(turn.id)} />}
+            {running && <FollowButton open={open} onClick={showOpen} />}
           </div>
-          <Strip phases={run.phases} />
+          {/* A finished answer's footer takes the strip's place; a stopped or failed one keeps it to show where it ended. */}
+          {!(answer && !running) && <Strip phases={run.phases} />}
 
           {renderAnswer ? (
             renderAnswer(turn, run)
@@ -289,7 +291,8 @@ function StatusPill({ run, elapsed, open, onClick }: { run: RunView; elapsed: nu
       type="button"
       onClick={onClick}
       aria-expanded={open}
-      className={cn("group flex min-h-11 flex-wrap items-center gap-2 rounded-full border py-1.5 pl-3 pr-3.5 text-left text-sm", box)}
+      title="Voir le déroulé des agents"
+      className={cn("flex min-h-11 flex-wrap items-center gap-2 rounded-full border py-1.5 pl-3 pr-3.5 text-left text-sm", box)}
     >
       {running && <span aria-hidden="true" className="dot-live h-2 w-2 rounded-full bg-flow-call" />}
       <span className={cn("font-semibold", color)} aria-live="polite">
@@ -298,7 +301,21 @@ function StatusPill({ run, elapsed, open, onClick }: { run: RunView; elapsed: nu
       <span className="tnum text-muted">
         · {run.counter} · {seconds(elapsed)}
       </span>
-      <span className="text-action group-hover:underline">Voir le déroulé</span>
+    </button>
+  );
+}
+
+function FollowButton({ open, onClick }: { open: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={open}
+      className="group flex min-h-11 items-center gap-2 rounded-full border border-action px-3.5 text-sm font-semibold text-action transition-colors hover:bg-action hover:text-white"
+    >
+      <span aria-hidden="true" className="dot-live h-2 w-2 rounded-full bg-flow-call" />
+      Suivre les agents en direct
+      <Arrow />
     </button>
   );
 }

@@ -29,7 +29,7 @@ MLFLOW_PID := $(PID_DIR)/mlflow.pid
 
 .PHONY: help setup install postgres postgres-stop status data-status \
 	build-data drift train queue recommendations pipeline \
-	api api-stop app app-stop mlflow mlflow-stop start stop restart test eval-agentic lint format clean-logs
+	api api-stop app app-stop mlflow mlflow-stop start stop restart test eval-agentic check-agents-live lint format clean-logs
 
 help:
 	@echo "$(PROJECT_NAME) - commandes disponibles"
@@ -60,6 +60,7 @@ help:
 	@echo "  make data-status       Compter les principaux fichiers generes"
 	@echo "  make test              Lancer les tests"
 	@echo "  make eval-agentic      Evaluer le RAG et le modele churn (rapide, sans Claude)"
+	@echo "  make check-agents-live Rejouer 3 tours de conversation avec les vrais agents (cle Claude)"
 	@echo "  make lint              Lancer Ruff"
 	@echo "  make format            Formater avec Ruff"
 	@echo ""
@@ -229,6 +230,9 @@ test:
 
 eval-agentic:
 	$(PYTHON) evaluation/run_evaluation.py
+
+check-agents-live:
+	$(PYTHON) evaluation/live_conversation_check.py
 
 lint:
 	$(POETRY) run ruff check .
